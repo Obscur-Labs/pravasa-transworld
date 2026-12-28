@@ -7,7 +7,7 @@ import OTP, { IOTP, IPendingUser } from '../models/OTP';
 import { sendOTPEmail } from '../services/email.service';
 import { sendSuccess, sendError } from '../utils/response';
 import { jwtSecret } from '../config/env';
-import { hashPassword, passwordProblem, verifyPassword } from '../utils/password';
+import { DEFAULT_ADMIN_PASSWORD, defaultPasswordRefused, hashPassword, passwordProblem, verifyPassword } from '../utils/password';
 import { decryptData } from '../utils/encryption';
 import { hashRecoveryCode, verifyTotp } from '../utils/totp';
 import { twoFactorEnforced } from '../models/TeamSettings';
@@ -208,7 +208,8 @@ export const adminLogin = async (req: Request, res: Response): Promise<void> => 
     return;
   }
 
-  if (!(await verifyPassword(password, admin.passwordHash))) {
+  const refused = password === DEFAULT_ADMIN_PASSWORD && defaultPasswordRefused();
+  if (!(await verifyPassword(password, admin.passwordHash)) || refused) {
     const failedLogins = (admin.failedLogins || 0) + 1;
     await Admin.updateOne({ _id: admin._id }, failedLogins >= MAX_FAILED_LOGINS
       ? { $set: { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MS) } }

@@ -61,7 +61,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="page-container max-w-4xl">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Notifications</h1>
           <p className="text-slate-500 text-sm mt-1">News about your visas and bookings.</p>
@@ -120,7 +120,8 @@ export default function NotificationsPage() {
                 </div>
                 <button
                   onClick={(e) => handleDelete(n._id, e)}
-                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all flex-shrink-0"
+                  aria-label="Delete notification"
+                  className="sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all flex-shrink-0"
                   title="Delete notification"
                 >
                   <X className="w-4 h-4" />
