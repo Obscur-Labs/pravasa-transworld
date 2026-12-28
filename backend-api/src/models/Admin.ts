@@ -1,5 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
-import { ADMIN_MODULES, type ModuleKey, type Permissions } from '../config/permissions';
+import { ADMIN_MODULES, type ModuleKey, type Permissions, type StaffRoleKey } from '../config/permissions';
 import type { IAdminRole } from './AdminRole';
 
 /** A staff account in the admin panel. Super admins bypass roles and manage the team. */
@@ -30,6 +30,8 @@ export interface IAdmin extends Document {
   inviteExpiresAt?: Date | null;
   /** Notification categories this member has turned off (applications, payments, inquiries). */
   mutedNotifications: string[];
+  /** The company they last worked with in the accounts. */
+  booksCompany?: mongoose.Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,6 +59,7 @@ const AdminSchema = new Schema<IAdmin>(
     inviteTokenHash: { type: String, select: false },
     inviteExpiresAt: { type: Date, default: null },
     mutedNotifications: { type: [String], default: [] },
+    booksCompany: { type: Schema.Types.ObjectId, ref: 'BooksCompany', default: null },
   },
   { timestamps: true }
 );
@@ -75,7 +78,11 @@ export function effectivePermissions(admin: IAdmin): Permissions {
 }
 
 export const roleName = (admin: IAdmin) =>
-  admin.isSuperAdmin ? 'Super Admin' : ((admin.role as IAdminRole | null)?.name ?? 'No role');
+  admin.isSuperAdmin ? 'Admin' : ((admin.role as IAdminRole | null)?.name ?? 'No role');
+
+/** Which of the fixed roles this is. Empty for admins and for roles made before them. */
+export const roleKey = (admin: IAdmin): StaffRoleKey | '' =>
+  admin.isSuperAdmin ? '' : ((admin.role as IAdminRole | null)?.key ?? '');
 
 export const toAdminProfile = (admin: IAdmin, enforceTwoFactor = false) => ({
   _id: admin._id,
@@ -85,6 +92,7 @@ export const toAdminProfile = (admin: IAdmin, enforceTwoFactor = false) => ({
   phone: admin.phone,
   isSuperAdmin: admin.isSuperAdmin,
   roleName: roleName(admin),
+  roleKey: roleKey(admin),
   permissions: effectivePermissions(admin),
   mustChangePassword: admin.mustChangePassword,
   twoFactorEnabled: !!admin.twoFactorEnabled,

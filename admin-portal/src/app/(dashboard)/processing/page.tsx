@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/use-toast';
 import { StageChangeDialog, type StageChange, type StagePayload } from '@/components/shared/stage-change-dialog';
+import { usePermissions } from '@/lib/usePermissions';
 import { bulkAssignApplications, getApplicationAssignees, getApplications, updateEmbassyReference } from '@/lib/api';
 import { cn, formatDateTimeIST } from '@/lib/utils';
 import { STATUS_LABELS } from '@/types';
@@ -49,6 +50,7 @@ export default function ProcessingBoardPage() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStatus, setOverStatus] = useState<ApplicationStatus | null>(null);
   const [pending, setPending] = useState<StageChange | null>(null);
+  const { role } = usePermissions();
   const [assignees, setAssignees] = useState<{ _id: string; name: string }[]>([]);
   const [filters, setFilters] = useState({ country: '', assignee: '' });
   const [open, setOpen] = useState<Application | null>(null);
@@ -288,7 +290,7 @@ export default function ProcessingBoardPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground" htmlFor="drawer-assignee">Assignee</label>
-                <NativeSelect id="drawer-assignee" value={open.assignedTo?._id || ''} disabled={busy} onChange={(e) => assign(open, e.target.value)}>
+                <NativeSelect id="drawer-assignee" value={open.assignedTo?._id || ''} disabled={busy || role === 'expert'} onChange={(e) => assign(open, e.target.value)}>
                   <option value="">Unassigned</option>
                   {assignees.map((m) => <option key={m._id} value={m._id}>{m.name}</option>)}
                 </NativeSelect>

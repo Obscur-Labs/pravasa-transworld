@@ -67,6 +67,8 @@ export interface IBooking extends Document {
   discount: number;
   discountNote: string;
   discountAt: Date | null;
+  /** Promo code staff used for the discount. */
+  staffPromo?: string;
   moneyVersion: number;
   createdAt: Date;
   updatedAt: Date;
@@ -108,6 +110,7 @@ const BookingSchema = new Schema<IBooking>(
     discount: { type: Number, default: 0 },
     discountNote: { type: String, default: '', select: false },
     discountAt: { type: Date, default: null },
+    staffPromo: { type: String, select: false },
     moneyVersion: { type: Number, default: 0 },
   },
   { timestamps: true }

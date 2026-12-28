@@ -10,6 +10,7 @@ export const ADMIN_MODULES = [
   { key: 'reports', label: 'Reports', description: 'Revenue, GST register, agents and processing times', viewOnly: true },
   { key: 'applications', label: 'Applications', description: 'Applications, documents, processing board, embassy mail' },
   { key: 'payments', label: 'Payments', description: 'Verify UPI and bank payments, record cash payments' },
+  { key: 'accounts', label: 'Accounts', description: 'Bills, invoices, ledgers, GST and profit, once an admin opens them in Setup' },
   { key: 'chat', label: 'Chat', description: 'Read and answer customer messages, team notes' },
   { key: 'bookings', label: 'Travel Bookings', description: 'Flights, hotels, insurance and tours: send prices and tickets' },
   { key: 'tours', label: 'Tours', description: 'Ready tours on the website. Full access also shows net prices and profit' },
@@ -29,6 +30,9 @@ export const ADMIN_MODULES = [
 
 export type ModuleKey = (typeof ADMIN_MODULES)[number]['key'];
 export type Permissions = Partial<Record<ModuleKey, AccessLevel>>;
+
+/** The fixed roles. Somebody without one is an admin, or has a role from before. */
+export type StaffRoleKey = 'expert' | 'sales' | 'accounts';
 
 export const isViewOnlyModule = (key: ModuleKey) => ADMIN_MODULES.some((m) => m.key === key && 'viewOnly' in m && m.viewOnly);
 export const moduleLabel = (key: ModuleKey) => ADMIN_MODULES.find((m) => m.key === key)?.label ?? key;

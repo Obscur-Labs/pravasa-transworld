@@ -22,6 +22,9 @@ import { computeVisaPricing, computeSubtotal, computeGst, pricingTierOf } from '
 import { logActivity } from '../../utils/activityLog';
 import { isUnpaid, moneyOf, rupees } from '../../services/payment.service';
 import { sendSuccess, sendError } from '../../utils/response';
+import { getIO } from '../../utils/socket';
+import { isExpert, ownOnly } from '../../services/staffScope.service';
+import AdminNotification from '../../models/AdminNotification';
 import { istDay } from '../../utils/ist';
 import { markChildrenBroken, parentAdults } from '../../utils/parentLink';
 
@@ -61,6 +64,7 @@ async function applicationFilter(req: AdminRequest): Promise<Record<string, unkn
   if (assignee === 'me') filter.assignedTo = req.admin!._id;
   else if (assignee === 'none') filter.assignedTo = null;
   else if (isId(assignee)) filter.assignedTo = assignee;
+  Object.assign(filter, ownOnly(req.admin));
   const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
   if (day(from) || day(to)) {
     filter.createdAt = {
@@ -106,12 +110,14 @@ export const getApplications = async (req: AdminRequest, res: Response): Promise
 };
 
 /** Team members who can work on applications, for the assignee pickers. */
-export const getAssignees = async (_req: AdminRequest, res: Response): Promise<void> => {
-  const admins = await Admin.find({ isActive: true, username: { $exists: true, $ne: '' } }).populate('role', 'name permissions').select('name isSuperAdmin role');
+const peopleWith = (module: 'applications' | 'inquiries') => async (_req: AdminRequest, res: Response): Promise<void> => {
+  const admins = await Admin.find({ isActive: true, username: { $exists: true, $ne: '' } }).populate('role', 'name key permissions').select('name isSuperAdmin role');
   sendSuccess(res, admins
-    .filter((a) => a.isSuperAdmin || ['view', 'manage'].includes(String((a.role as unknown as { permissions?: Record<string, string> })?.permissions?.applications)))
+    .filter((a) => a.isSuperAdmin || ['view', 'manage'].includes(String((a.role as unknown as { permissions?: Record<string, string> })?.permissions?.[module])))
     .map((a) => ({ _id: a._id, name: a.name })));
 };
+export const getAssignees = peopleWith('applications');
+export const getInquiryAssignees = peopleWith('inquiries');
 
 const csvCell = (v: unknown) => {
   const s = String(v ?? '');
@@ -150,6 +156,16 @@ async function resolveAssignee(raw: unknown): Promise<{ id: unknown; name: strin
   return admin ? { id: admin._id, name: admin.name } : { error: 'That team member is not active' };
 }
 
+/** Tells the person who gets the work, unless they took it themselves. */
+export async function tellAssignee(to: unknown, req: AdminRequest, link: { application?: unknown; booking?: unknown }, numbers: string[]): Promise<void> {
+  if (String(to) === String(req.admin!._id) || !numbers.length) return;
+  const notif = await AdminNotification.create({
+    title: 'New work for you', type: 'general', recipient: to, ...link,
+    message: `${req.admin!.name} gave you ${numbers.slice(0, 3).join(', ')}${numbers.length > 3 ? ` and ${numbers.length - 3} more` : ''}.`,
+  });
+  try { getIO().to(`admin_${to}`).emit('admin_notification', notif); } catch { /* sockets not running */ }
+}
+
 /** Assigns one or many applications to a team member (or unassigns them). */
 export const assignApplications = async (req: AdminRequest, res: Response): Promise<void> => {
   const ids: string[] = (Array.isArray(req.body?.ids) ? req.body.ids : [req.params.id]).filter(isId).slice(0, 200);
@@ -159,12 +175,14 @@ export const assignApplications = async (req: AdminRequest, res: Response): Prom
   const apps = await Application.find({ _id: { $in: ids } }).select('referenceId');
   await Application.updateMany({ _id: { $in: ids } }, { $set: { assignedTo: who.id } });
   for (const a of apps) logActivity(req, 'update', 'Application', `${a.referenceId}: assigned to ${who.name}`);
+  if (who.id) await tellAssignee(who.id, req, { application: apps[0]._id }, apps.map((a) => a.referenceId));
   sendSuccess(res, { updated: apps.length }, `${apps.length} application${apps.length === 1 ? '' : 's'} assigned to ${who.name}`);
 };
 
 export const getApplication = async (req: AdminRequest, res: Response): Promise<void> => {
   const application = await Application.findById(req.params.id)
-    .select('+pricingTier +discountNote')
+    .select('+pricingTier +discountNote +staffPromo +agent +agentPct')
+    .populate('agent', 'name agentCode')
     .populate('user', 'name email phone corporateType accountType')
     .populate('visaType')
     .populate('country');
@@ -214,6 +232,8 @@ const STUCK_AFTER_DAYS = 3;
  * average days to deliver, and the applications that need someone today.
  */
 async function operationsStats(req: AdminRequest) {
+  const own = ownOnly(req.admin);
+  const expert = isExpert(req.admin);
   const now = new Date();
   const today = istDay(now);
   const canSeeMoney = hasAccess(req.admin, 'payments', 'view') || hasAccess(req.admin, 'reports', 'view');
@@ -245,20 +265,20 @@ async function operationsStats(req: AdminRequest) {
   }
 
   const [awaiting, overdue, inProgress, delivered, waitingPayments, staleApps, byStatus] = await Promise.all([
-    Payment.countDocuments({ status: 'awaiting_verification' }),
-    Payment.countDocuments({ status: 'awaiting_verification', verifyBy: { $lt: now } }),
-    Application.countDocuments({ status: { $in: IN_PROGRESS } }),
+    expert ? 0 : Payment.countDocuments({ status: 'awaiting_verification' }),
+    expert ? 0 : Payment.countDocuments({ status: 'awaiting_verification', verifyBy: { $lt: now } }),
+    Application.countDocuments({ status: { $in: IN_PROGRESS }, ...own }),
     VisaFile.find({ createdAt: { $gte: new Date(now.getTime() - 30 * 86400000) } }).select('application createdAt').lean(),
-    Payment.find({ status: 'awaiting_verification' }).sort({ verifyBy: 1 }).limit(5)
+    expert ? [] : Payment.find({ status: 'awaiting_verification' }).sort({ verifyBy: 1 }).limit(5)
       .populate({ path: 'application', select: 'referenceId visaType', populate: { path: 'visaType', select: 'name' } })
       .populate('booking', 'referenceId title')
       .populate('user', 'name').lean(),
-    Application.find({ status: { $in: ['documents_under_review', 'documents_approved', 'form_approval', 'payment_completed', 'embassy_review'] }, updatedAt: { $lt: new Date(now.getTime() - STUCK_AFTER_DAYS * 86400000) } })
+    Application.find({ ...own, status: { $in: ['documents_under_review', 'documents_approved', 'form_approval', 'payment_completed', 'embassy_review'] }, updatedAt: { $lt: new Date(now.getTime() - STUCK_AFTER_DAYS * 86400000) } })
       .sort({ updatedAt: 1 }).limit(5).populate('user', 'name').populate('visaType', 'name').select('referenceId status updatedAt user visaType').lean(),
-    Application.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Application.aggregate([{ $match: own }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
 
-  const deliveredApps = await Application.find({ _id: { $in: delivered.map((d) => d.application) } }).select('createdAt').lean();
+  const deliveredApps = await Application.find({ ...own, _id: { $in: delivered.map((d) => d.application) } }).select('createdAt').lean();
   const createdOf = new Map(deliveredApps.map((a) => [String(a._id), new Date(a.createdAt).getTime()]));
   const spans = delivered
     .map((d) => (new Date((d as unknown as { createdAt: Date }).createdAt).getTime() - (createdOf.get(String(d.application)) ?? NaN)) / 86400000)
@@ -295,12 +315,13 @@ async function operationsStats(req: AdminRequest) {
 }
 
 export const getDashboardStats = async (req: AdminRequest, res: Response): Promise<void> => {
+  const own = ownOnly(req.admin);
   const [total, pending, processing, approved, rejected] = await Promise.all([
-    Application.countDocuments(),
-    Application.countDocuments({ status: { $in: ['submitted', 'documents_under_review'] } }),
-    Application.countDocuments({ status: { $in: ['payment_completed', 'documents_approved', 'form_approval', 'visa_processing', 'embassy_review'] } }),
-    Application.countDocuments({ status: 'visa_approved' }),
-    Application.countDocuments({ status: 'visa_rejected' }),
+    Application.countDocuments(own),
+    Application.countDocuments({ ...own, status: { $in: ['submitted', 'documents_under_review'] } }),
+    Application.countDocuments({ ...own, status: { $in: ['payment_completed', 'documents_approved', 'form_approval', 'visa_processing', 'embassy_review'] } }),
+    Application.countDocuments({ ...own, status: 'visa_approved' }),
+    Application.countDocuments({ ...own, status: 'visa_rejected' }),
   ]);
 
   // 14-day applications trend for the dashboard analytics widget.
@@ -309,7 +330,7 @@ export const getDashboardStats = async (req: AdminRequest, res: Response): Promi
 
   // Days are IST calendar days, so a 1 AM IST application counts on the right date.
   const raw = await Application.aggregate([
-    { $match: { createdAt: { $gte: since } } },
+    { $match: { ...own, createdAt: { $gte: since } } },
     { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } }, count: { $sum: 1 } } },
   ]);
   const countByDate = new Map<string, number>(raw.map((r) => [r._id as string, r.count as number]));
@@ -322,6 +343,7 @@ export const getDashboardStats = async (req: AdminRequest, res: Response): Promi
 
   // Applications-by-country breakdown for the dashboard pie chart.
   const byCountryRaw = await Application.aggregate([
+    { $match: own },
     { $group: { _id: '$country', count: { $sum: 1 } } },
     { $sort: { count: -1 } },
   ]);
@@ -538,7 +560,7 @@ export const bulkUpdateStatus = async (req: AdminRequest, res: Response): Promis
   const status = String(req.body?.status || '');
   if (!ids.length || !status) { sendError(res, 'Choose applications and a status'); return; }
   const note = String(req.body?.note ?? '').trim().slice(0, 500);
-  const apps = await Application.find({ _id: { $in: ids } }).populate('user', 'name email');
+  const apps = await Application.find({ _id: { $in: ids }, ...ownOnly(req.admin) }).populate('user', 'name email');
   const skipped: { referenceId: string; reason: string }[] = [];
   for (const app of apps) {
     const problem = askingAgain(app, status) || await changeStatus(req, app, status, note ? { adminNotes: note } : {}, req.body?.notify !== false);

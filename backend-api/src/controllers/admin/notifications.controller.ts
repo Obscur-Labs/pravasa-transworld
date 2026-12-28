@@ -2,6 +2,10 @@ import { Response } from 'express';
 import { AdminRequest, hasAccess } from '../../middleware/adminAuth.middleware';
 import AdminNotification, { AdminNotificationType } from '../../models/AdminNotification';
 import type { ModuleKey } from '../../config/permissions';
+import { isExpert, ownOnly } from '../../services/staffScope.service';
+import { roleKey } from '../../models/Admin';
+import Application from '../../models/Application';
+import Booking from '../../models/Booking';
 import { sendSuccess, sendError } from '../../utils/response';
 import Admin from '../../models/Admin';
 
@@ -37,14 +41,20 @@ export const MUTABLE_CATEGORIES: Record<string, AdminNotificationType[]> = {
 
 /**
  * Notifications this member sees: the modules they can open, minus muted categories,
- * and of the @mentions only their own.
+ * and of the @mentions only their own. An expert sees only their own applications and bookings.
  */
-function visibleTo(req: AdminRequest): Record<string, unknown> {
+async function visibleTo(req: AdminRequest): Promise<Record<string, unknown>> {
   const muted = new Set((req.admin!.mutedNotifications || []).flatMap((c) => MUTABLE_CATEGORIES[c] || []));
   const types = (Object.keys(MODULE_OF) as AdminNotificationType[])
     .filter((t) => req.admin!.isSuperAdmin || MODULE_OF[t] === null || hasAccess(req.admin, MODULE_OF[t]!, 'view'))
-    .filter((t) => !muted.has(t));
-  return { type: { $in: types }, $or: [{ recipient: null }, { recipient: req.admin!._id }] };
+    .filter((t) => !muted.has(t))
+    // Sales see new chats in Chat; the text of the others is not for them.
+    .filter((t) => t !== 'chat_message' || roleKey(req.admin!) !== 'sales');
+  const visible = { type: { $in: types }, $or: [{ recipient: null }, { recipient: req.admin!._id }] };
+  if (!isExpert(req.admin)) return visible;
+  const own = ownOnly(req.admin);
+  const [applications, bookings] = await Promise.all([Application.distinct('_id', own), Booking.distinct('_id', own)]);
+  return { ...visible, $and: [{ $or: [{ recipient: req.admin!._id }, { application: { $in: applications } }, { booking: { $in: bookings } }] }] };
 }
 
 // `before` is the createdAt of the oldest notification already loaded.
@@ -57,7 +67,7 @@ const TAB_FILTERS: Record<string, Record<string, unknown>> = {
 
 export const getNotifications = async (req: AdminRequest, res: Response): Promise<void> => {
   const before = req.query.before ? new Date(String(req.query.before)) : null;
-  const scope = visibleTo(req);
+  const scope = await visibleTo(req);
   const tab = TAB_FILTERS[String(req.query.tab)] || {};
   const filter = {
     $and: [scope, tab, before && !Number.isNaN(before.getTime()) ? { createdAt: { $lt: before } } : {}],
@@ -81,7 +91,7 @@ export const getNotifications = async (req: AdminRequest, res: Response): Promis
 
 export const markAsRead = async (req: AdminRequest, res: Response): Promise<void> => {
   const notification = await AdminNotification.findOneAndUpdate(
-    { _id: req.params.id, ...visibleTo(req) },
+    { _id: req.params.id, ...await visibleTo(req) },
     { read: true },
     { new: true }
   );
@@ -93,18 +103,18 @@ export const markAsRead = async (req: AdminRequest, res: Response): Promise<void
 };
 
 export const markAllAsRead = async (req: AdminRequest, res: Response): Promise<void> => {
-  await AdminNotification.updateMany({ ...visibleTo(req), read: false }, { read: true });
+  await AdminNotification.updateMany({ ...await visibleTo(req), read: false }, { read: true });
   sendSuccess(res, null, 'All notifications marked as read');
 };
 
 export const deleteNotification = async (req: AdminRequest, res: Response): Promise<void> => {
-  const notification = await AdminNotification.findOneAndDelete({ _id: req.params.id, ...visibleTo(req) });
+  const notification = await AdminNotification.findOneAndDelete({ _id: req.params.id, ...await visibleTo(req) });
   if (!notification) { sendError(res, 'Notification not found', 404); return; }
   sendSuccess(res, null, 'Notification deleted');
 };
 
 export const deleteAllNotifications = async (req: AdminRequest, res: Response): Promise<void> => {
-  await AdminNotification.deleteMany(visibleTo(req));
+  await AdminNotification.deleteMany(await visibleTo(req));
   sendSuccess(res, null, 'All notifications deleted');
 };
 

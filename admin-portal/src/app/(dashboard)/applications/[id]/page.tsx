@@ -18,6 +18,8 @@ import {
   requestCourier, markCourierReceived,
 } from '@/lib/api';
 import { EmbassyMailDialog } from '@/components/shared/embassy-mail-dialog';
+import { AgentCard } from '@/components/applications/agent-card';
+import { CostsCard } from '@/components/accounts/costs-card';
 import { MoneyCard } from '@/components/applications/money-card';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { buildReviewRows, generalAnswers, travelerOf, travelerTabs } from '@/lib/applicationReview';
@@ -51,7 +53,8 @@ const QUICK_REJECT_REASONS = [
 ];
 
 export default function AdminApplicationDetailPage() {
-  const canChat = usePermissions().can('chat');
+  const { can, role, isSuperAdmin } = usePermissions();
+  const canChat = can('chat');
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [application, setApplication] = useState<Application | null>(null);
@@ -664,6 +667,8 @@ export default function AdminApplicationDetailPage() {
           <NextJob application={application} documents={documents} due={money?.due || 0} formUrl={filledFormUrl} visaUrl={visaFile?.url}
             busy={processing} onForm={handleForm} onVisa={handleVisaUpload} onMove={setMoveTo} />
           {money && <MoneyCard application={application} money={money} payments={payments} onDone={fetchData} />}
+          {isSuperAdmin && <CostsCard no={application.referenceId} />}
+          {!role && can('customers') && <AgentCard application={application} onDone={fetchData} />}
 
           <Card>
             <CardContent className="p-4 space-y-4">

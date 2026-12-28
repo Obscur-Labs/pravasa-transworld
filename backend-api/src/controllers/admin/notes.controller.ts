@@ -43,7 +43,7 @@ export const addNote = async (req: AdminRequest, res: Response): Promise<void> =
     });
     try {
       const { getIO } = await import('../../utils/socket');
-      getIO().to('admin_room').emit('admin_notification', notif);
+      getIO().to(`admin_${m._id}`).emit('admin_notification', notif);
     } catch (err) {
       console.error('Socket emission failed', err);
     }

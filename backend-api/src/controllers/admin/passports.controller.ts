@@ -3,12 +3,16 @@ import { AdminRequest } from '../../middleware/adminAuth.middleware';
 import User from '../../models/User';
 import { say } from '../../services/chat.service';
 import { claimReminder, passportsEnding } from '../../services/passports.service';
+import { isExpert, maySeeCustomer } from '../../services/staffScope.service';
+import Application from '../../models/Application';
 import { logActivity } from '../../utils/activityLog';
 import { istDay } from '../../utils/ist';
 import { sendError, sendSuccess } from '../../utils/response';
 
-export const getPassports = async (_req: AdminRequest, res: Response): Promise<void> => {
-  const rows = await passportsEnding();
+export const getPassports = async (req: AdminRequest, res: Response): Promise<void> => {
+  // An expert sees the travellers of the applications given to them.
+  const mine = isExpert(req.admin) ? new Set((await Application.distinct('user', { assignedTo: req.admin!._id })).map(String)) : null;
+  const rows = (await passportsEnding()).filter((r) => !mine || mine.has(r.user));
   const users = await User.find({ _id: { $in: rows.map((r) => r.user) } }).select('name phone').lean();
   const byId = new Map(users.map((u) => [String(u._id), u]));
   sendSuccess(res, rows.flatMap(({ user, ...row }) => {
@@ -21,7 +25,7 @@ const showDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString
 
 /** Tells the customer in the chat and by email, at most once a week for each passport. */
 export const remindPassport = async (req: AdminRequest, res: Response): Promise<void> => {
-  const user = await User.findById(req.params.userId).select('name').catch(() => null);
+  const user = await maySeeCustomer(req.admin, req.params.userId) ? await User.findById(req.params.userId).select('name').catch(() => null) : null;
   const row = user && (await passportsEnding(user._id)).find((r) => r.id === req.params.id);
   if (!row) { sendError(res, 'Passport not found', 404); return; }
   const claim = await claimReminder(row.id);

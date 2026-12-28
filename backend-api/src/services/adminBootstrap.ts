@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import Admin from '../models/Admin';
 import ActivityLog, { logRetentionDays } from '../models/ActivityLog';
+import AdminRole from '../models/AdminRole';
+import { STAFF_ROLES } from '../config/permissions';
 import { hashPassword, passwordProblem } from '../utils/password';
 
 // Used when SUPER_ADMIN_PASSWORD isn't set. Accounts on it are asked to change it.
@@ -37,6 +39,22 @@ async function syncActivityLogRetention(): Promise<void> {
 }
 
 /**
+ * Keeps the fixed roles as they are written in the code. A role somebody made with the same
+ * name before stays with its people under "(old)", so nobody's access changes by itself.
+ */
+export async function syncStaffRoles(): Promise<void> {
+  await AdminRole.init();
+  for (const { key, name, description, permissions } of STAFF_ROLES) {
+    const twin = await AdminRole.findOne({ name, key: { $exists: false } }).collation({ locale: 'en', strength: 2 });
+    if (twin) {
+      twin.name = `${twin.name} (old)`;
+      await twin.save();
+    }
+    await AdminRole.updateOne({ key }, { $set: { name, description, permissions } }, { upsert: true });
+  }
+}
+
+/**
  * Runs at start-up and from the seed script.
  * 0. Applies the activity log retention and labels old entries with their module.
  * 1. Migrates pre-RBAC data (text role field, email-only index).
@@ -50,6 +68,7 @@ export async function bootstrapAdmins(): Promise<void> {
   await syncActivityLogRetention().catch((err) => console.error('[ADMIN] Activity log retention update failed', err));
   await Admin.collection.updateMany({ role: { $type: 'string' } }, { $unset: { role: '' } });
   await Admin.syncIndexes();
+  await syncStaffRoles();
 
   const username = (process.env.SUPER_ADMIN_USERNAME || 'admin').trim().toLowerCase();
   const envPassword = process.env.SUPER_ADMIN_PASSWORD || '';

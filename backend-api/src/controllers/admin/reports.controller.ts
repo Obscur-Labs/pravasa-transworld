@@ -5,9 +5,14 @@ import Application from '../../models/Application';
 import VisaFile from '../../models/VisaFile';
 import ReceiptConfig from '../../models/ReceiptConfig';
 import { logActivity } from '../../utils/activityLog';
-import { BOOKING_LABELS, BookingKey } from '../../config/serviceInquiries';
+import { BOOKING_LABELS, BookingKey, SERVICE_SPECS } from '../../config/serviceInquiries';
 import Booking from '../../models/Booking';
 import { receiptNumberOf } from '../../utils/receiptData';
+import ContactLead from '../../models/ContactLead';
+import ServiceInquiry from '../../models/ServiceInquiry';
+import { openDues } from './money.controller';
+import { mainCompany, profitOf, syncMoney } from '../../services/books.service';
+import { METHOD_LABELS } from '../../services/payment.service';
 import { sendSuccess } from '../../utils/response';
 
 /**
@@ -212,6 +217,64 @@ export const getAgentReport = async (req: AdminRequest, res: Response): Promise<
     byAgent.set(key, cur);
   }
   sendSuccess(res, { from: r.from, to: r.to, agents: [...byAgent.values()].sort((a, b) => b.revenue - a.revenue) });
+};
+
+interface Tally { label: string; count: number; amount: number }
+const tally = (map: Map<string, Tally>, label: string, amount = 0) => {
+  const at = map.get(label) ?? { label, count: 0, amount: 0 };
+  at.count += 1;
+  at.amount += amount;
+  map.set(label, at);
+};
+const biggest = (map: Map<string, Tally>) => [...map.values()].sort((a, b) => b.amount - a.amount || b.count - a.count);
+
+/** What the team did: work opened and delivered, who did it, how money came, and where people came from. */
+export const getWorkReport = async (req: AdminRequest, res: Response): Promise<void> => {
+  const r = rangeOf(req.query);
+  const at = { $gte: r.start, $lte: r.end };
+  const [apps, bookings, visas, sent, leads, requests, payments, dues, company] = await Promise.all([
+    Application.find({ createdAt: at }).populate('visaType', 'visaCategory name').limit(5000),
+    Booking.find({ createdAt: at }).limit(5000),
+    VisaFile.find({ createdAt: at }).select('application').lean(),
+    Booking.find({ deliveredAt: at }).select('assignedTo paymentAmount discount').populate('assignedTo', 'name').lean(),
+    ContactLead.find({ createdAt: at }).select('status').lean(),
+    ServiceInquiry.find({ createdAt: at }).select('status service').lean(),
+    Payment.find({ status: 'completed', method: { $ne: 'credit' }, paidAt: at }).select('amount method').lean(),
+    openDues(),
+    // Supplier prices are for admins.
+    req.admin!.isSuperAdmin ? mainCompany() : null,
+  ]);
+  const delivered = await Application.find({ _id: { $in: visas.map((v) => v.application) } }).select('assignedTo paymentAmount discount').populate('assignedTo', 'name').lean();
+
+  const byService = new Map<string, Tally>();
+  for (const a of apps) tally(byService, (a.visaType as unknown as { visaCategory?: string })?.visaCategory || 'Visa', a.paymentAmount - (a.discount || 0));
+  for (const b of bookings) tally(byService, BOOKING_LABELS[b.service], b.paymentAmount - (b.discount || 0));
+  const byStaff = new Map<string, Tally>();
+  for (const x of [...delivered, ...sent]) tally(byStaff, (x.assignedTo as unknown as { name?: string })?.name || 'Nobody', x.paymentAmount - (x.discount || 0));
+  const byMethod = new Map<string, Tally>();
+  for (const p of payments) tally(byMethod, METHOD_LABELS[p.method] || p.method, p.amount);
+  const bySource = new Map<string, Tally>();
+  for (const _ of leads) tally(bySource, 'Contact form');
+  for (const q of requests) tally(bySource, SERVICE_SPECS[q.service]?.label || q.service);
+  const inquiries = [...leads, ...requests];
+
+  let profit = null;
+  if (company) {
+    await syncMoney(company);
+    const files = [...apps, ...bookings.filter((b) => !b.closed && b.paymentAmount > 0)];
+    const rows = await profitOf(company, files, true);
+    const add = (key: 'value' | 'cost' | 'earned' | 'profit') => rows.reduce((all, x) => all + x[key], 0) / 100;
+    profit = { files: rows.length, without: files.length - rows.length, value: add('value'), cost: add('cost') - add('earned'), profit: add('profit') };
+  }
+
+  sendSuccess(res, {
+    from: r.from, to: r.to,
+    taken: round(payments.reduce((s, p) => s + Math.max(0, p.amount), 0)), returned: round(payments.reduce((s, p) => s - Math.min(0, p.amount), 0)),
+    due: round(dues.reduce((s, d) => s + d.due, 0)),
+    opened: apps.length + bookings.length, delivered: delivered.length + sent.length,
+    inquiries: inquiries.length, won: inquiries.filter((x) => x.status === 'converted').length, profit,
+    byService: biggest(byService), byStaff: biggest(byStaff), byMethod: biggest(byMethod), bySource: biggest(bySource),
+  });
 };
 
 /** How long work takes: payment verification, and submission to visa delivered, per country. */

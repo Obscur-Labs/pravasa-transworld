@@ -4,7 +4,7 @@ import type { BadgeKey } from '@/store/badges.store';
 import {
   LayoutDashboard, FileText, Globe2, Users, Kanban,
   Bell, MessageSquare, LayoutTemplate, Trash2, Tag, History, SlidersHorizontal, Receipt, Mail, UserRound, ScrollText,
-  BadgeCheck, QrCode, ShieldHalf, BarChart3, Briefcase, Star, Newspaper, MessageSquareText, MessageCircle, BookUser, PlaneTakeoff, Palmtree,
+  BadgeCheck, QrCode, ShieldHalf, BarChart3, Briefcase, Star, Newspaper, MessageSquareText, MessageCircle, BookUser, PlaneTakeoff, Palmtree, BookOpenText,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -14,6 +14,8 @@ export interface NavItem {
   /** Module whose view access shows this page. Absent: open to every staff member. */
   module?: ModuleKey;
   superAdminOnly?: boolean;
+  /** Not for the fixed roles, only for admins and roles made before. */
+  officeOnly?: boolean;
   /** Unread count shown beside the link. */
   badge?: BadgeKey;
 }
@@ -24,6 +26,7 @@ export const topNavItems: NavItem[] = [
   { href: '/applications', label: 'Applications', icon: FileText, module: 'applications' },
   { href: '/bookings', label: 'Travel Bookings', icon: PlaneTakeoff, module: 'bookings', badge: 'bookings' },
   { href: '/payments', label: 'Payments', icon: BadgeCheck, module: 'payments', badge: 'payments' },
+  { href: '/accounts', label: 'Accounts', icon: BookOpenText, module: 'accounts' },
   { href: '/processing', label: 'Processing Board', icon: Kanban, module: 'applications' },
   { href: '/countries', label: 'Countries & Visas', icon: Globe2, module: 'countries' },
   { href: '/tours', label: 'Tours', icon: Palmtree, module: 'tours' },
@@ -41,15 +44,15 @@ export const configNavItems: NavItem[] = [
 
 export const bottomNavItems: NavItem[] = [
   { href: '/users', label: 'Customers', icon: Users, module: 'customers' },
-  { href: '/agents', label: 'B2B Agents', icon: Briefcase, module: 'customers' },
+  { href: '/agents', label: 'B2B Agents', icon: Briefcase, module: 'customers', officeOnly: true },
   { href: '/reports', label: 'Reports', icon: BarChart3, module: 'reports' },
   { href: '/promo-codes', label: 'Promo Codes', icon: Tag, module: 'promoCodes' },
   { href: '/chat', label: 'Chat', icon: MessageCircle, module: 'chat', badge: 'chat' },
   { href: '/passports', label: 'Passports', icon: BookUser, module: 'applications' },
   { href: '/inquiries', label: 'Inquiries', icon: MessageSquare, module: 'inquiries', badge: 'inquiries' },
-  { href: '/testimonials', label: 'Testimonials', icon: Star, module: 'inquiries' },
-  { href: '/blog', label: 'Blog', icon: Newspaper, module: 'inquiries' },
-  { href: '/message-templates', label: 'Message Templates', icon: MessageSquareText, module: 'applications' },
+  { href: '/testimonials', label: 'Testimonials', icon: Star, module: 'inquiries', officeOnly: true },
+  { href: '/blog', label: 'Blog', icon: Newspaper, module: 'inquiries', officeOnly: true },
+  { href: '/message-templates', label: 'Message Templates', icon: MessageSquareText, module: 'applications', officeOnly: true },
   { href: '/team', label: 'Team & Roles', icon: ShieldHalf, superAdminOnly: true },
 ];
 

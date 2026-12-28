@@ -77,7 +77,7 @@ function NavGroup({
 
 // Sidebar sections in the order of the redesign; each lists page links by href.
 const SECTIONS: { label: string; hrefs: string[] }[] = [
-  { label: 'Operations', hrefs: ['/dashboard', '/applications', '/bookings', '/payments', '/processing'] },
+  { label: 'Operations', hrefs: ['/dashboard', '/applications', '/bookings', '/payments', '/accounts', '/processing'] },
   { label: 'Catalogue', hrefs: ['/countries', '/tours', '/promo-codes'] },
   { label: 'Customers', hrefs: ['/chat', '/users', '/agents', '/passports', '/inquiries'] },
   { label: 'Insights & Comms', hrefs: ['/reports', '/message-templates', '/testimonials', '/blog', '/notifications'] },
@@ -86,10 +86,10 @@ const SECTIONS: { label: string; hrefs: string[] }[] = [
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { can, isSuperAdmin } = usePermissions();
+  const { mayOpen } = usePermissions();
   const admin = useAdminAuthStore((s) => s.admin);
   // Only pages this member can open are listed.
-  const visible = (items: NavItem[]) => items.filter((i) => (i.superAdminOnly ? isSuperAdmin : !i.module || can(i.module)));
+  const visible = (items: NavItem[]) => items.filter(mayOpen);
   const configItems = visible(configNavItems);
   const allItems = [...topNavItems, ...bottomNavItems, ...otherNavItems];
 
@@ -133,7 +133,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </span>
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-semibold text-sidebar-foreground">{admin.name}</span>
-            <span className="block truncate text-xs text-sidebar-muted">{admin.isSuperAdmin ? 'Super Admin' : admin.roleName || 'Team member'}</span>
+            <span className="block truncate text-xs text-sidebar-muted">{admin.isSuperAdmin ? 'Admin' : admin.roleName || 'Team member'}</span>
           </span>
         </Link>
       )}

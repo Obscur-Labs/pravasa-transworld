@@ -1,4 +1,4 @@
-import type { Permissions } from '@/config/permissions';
+import type { Permissions, StaffRoleKey } from '@/config/permissions';
 
 export type ApplicationStatus =
   | 'submitted'
@@ -574,6 +574,8 @@ export interface Booking {
   assignedTo: { _id: string; name: string } | null;
   paymentAmount: number;
   discountNote?: string;
+  /** The promo code the team gave. */
+  staffPromo?: string;
   moneyVersion?: number;
   createdAt: string;
   updatedAt: string;
@@ -676,6 +678,8 @@ export interface Application {
   expectedDate?: string;
   paymentAmount: number;
   discountNote?: string;
+  /** The promo code the team gave. */
+  staffPromo?: string;
   moneyVersion?: number;
   courier?: CourierRequest;
   travellers?: Traveller[];
@@ -684,6 +688,9 @@ export interface Application {
   additionalDocs?: AdditionalDocs | null;
   dispatch?: Dispatch | null;
   filledForm?: { formId: string; name: string; sentAt: string; sentByName: string; approvedAt: string | null; correction: string } | null;
+  /** The B2B agent who sent this customer, and their percent at that time. */
+  agent?: { _id: string; name: string; agentCode?: string } | null;
+  agentPct?: number;
   assignedTo?: { _id: string; name: string } | null;
   referenceId: string;
   /** Family group shared with linked child-only orders, e.g. FAM-0193. */
@@ -819,6 +826,8 @@ export interface AdminProfile {
   phone: string;
   isSuperAdmin: boolean;
   roleName: string;
+  /** Empty for admins and for roles made before the fixed ones. */
+  roleKey?: StaffRoleKey | '';
   permissions: Permissions;
   mustChangePassword: boolean;
   twoFactorEnabled?: boolean;
@@ -830,6 +839,8 @@ export interface AdminProfile {
 /** A named set of module permissions (Team & Roles). */
 export interface AdminRole {
   _id: string;
+  /** Set on the fixed roles. */
+  key?: StaffRoleKey;
   name: string;
   description: string;
   permissions: Permissions;

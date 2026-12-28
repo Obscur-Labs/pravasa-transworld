@@ -159,12 +159,12 @@ export async function notifyUser(userId: unknown, notif: { title: string; messag
 
 export async function notifyAdmins(notif: { title: string; message: string; type: string; application?: unknown; booking?: unknown }) {
   const created = await AdminNotification.create(notif);
-  try { getIO().to('admin_room').emit('admin_notification', created); } catch (err) { console.error('Socket emission failed', err); }
+  try { getIO().to(notif.type === 'chat_message' ? 'admin_chats' : 'admin_room').emit('admin_notification', created); } catch (err) { console.error('Socket emission failed', err); }
 }
 
 /** Tells every open admin screen that the verification queue changed. */
 export function announceQueueChange(): void {
-  try { getIO().to('admin_room').emit('payments_changed'); } catch { /* sockets not running (e.g. serverless) */ }
+  try { getIO().to('staff_room').emit('payments_changed'); } catch { /* sockets not running (e.g. serverless) */ }
 }
 
 type Reviewer = { _id: unknown; name: string };

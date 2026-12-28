@@ -9,6 +9,7 @@ import User from '../../models/User';
 import {
   METHOD_LABELS, PRE_PAYMENT_STAGES, Payable, announceQueueChange, findPayable, isBooking, moneyFrom, moneyOf, normalizeReference, notifyUser, pathOf, payableOf, refTo, rupees, settle, wordFor,
 } from '../../services/payment.service';
+import { giveBackPromo, promoWorth, setPromoWorth, takePromo } from '../../services/promo.service';
 import { customerAppUrl, sendInquiryReplyEmail, sendPaymentReviewEmail } from '../../services/email.service';
 import { logActivity } from '../../utils/activityLog';
 import { istDay } from '../../utils/ist';
@@ -23,6 +24,10 @@ const claim = async (app: Payable, version: unknown) => {
   const next = { $inc: { moneyVersion: 1 } };
   return isBooking(app) ? Booking.findOneAndUpdate(filter, next) : Application.findOneAndUpdate(filter, next);
 };
+
+/** What only the team sees about a discount. */
+const teamFields = async (app: Payable): Promise<{ discountNote?: string; staffPromo?: string }> => (isBooking(app)
+  ? await Booking.findById(app._id).select('+discountNote +staffPromo') : await Application.findById(app._id).select('+discountNote +staffPromo')) ?? {};
 
 export async function tellCustomer(app: Payable, title: string, message: string, email: (user: { email: string; name: string }) => Promise<void>) {
   await notifyUser(app.user, { title, message, type: 'status_update', ...refTo(app) });
@@ -88,26 +93,41 @@ export const recordMoney = async (req: AdminRequest, res: Response): Promise<voi
   sendSuccess(res, left, back ? `${rupees(amount)} returned` : `${rupees(amount)} received`, 201);
 };
 
-/** The discount on the whole price. It can never go below what is already paid. */
+/** The discount on the whole price, as an amount or by a promo code. It can never go below what is already paid. */
 export const setDiscount = async (req: AdminRequest, res: Response): Promise<void> => {
-  const discount = Number(req.body?.discount);
-  if (!Number.isInteger(discount) || discount < 0) { sendError(res, 'Enter the discount in whole rupees'); return; }
+  const code = String(req.body?.code ?? '').trim().toUpperCase().slice(0, 40);
+  let discount = Number(req.body?.discount);
+  if (!code && (!Number.isInteger(discount) || discount < 0)) { sendError(res, 'Enter the discount in whole rupees'); return; }
   const app = await findPayable(req.params.kind, { _id: req.params.id });
   if (!app) { sendError(res, 'Not found', 404); return; }
   const now = await moneyOf(app);
+  const { staffPromo: before = '' } = await teamFields(app);
+  if (code) {
+    if (code === before) { sendError(res, 'This code is used here already', 409); return; }
+    if (now.promo) { sendError(res, 'The customer already paid with a promo code', 409); return; }
+    if (!now.price) { sendError(res, 'There is no price yet'); return; }
+    const user = await User.findById(app.user).select('name email');
+    const promo = user && await takePromo(code, app, user);
+    if (!promo) { sendError(res, 'This code does not work. It is off, over, or used up.'); return; }
+    discount = promoWorth(promo, now.price);
+  }
+  const undo = async () => { if (code) await giveBackPromo(code, app._id); };
   const most = Math.floor(now.discount + now.due);
   if (discount > most) {
+    await undo();
     sendError(res, now.due > 0 ? `The discount can be up to ${rupees(most)}.` : 'Everything is paid. Return money instead.'); return;
   }
-  if (!(await claim(app, req.body?.version))) { sendError(res, CHANGED, 409); return; }
-  const change = { $set: { discount, discountNote: String(req.body?.note ?? '').trim().slice(0, 200), discountAt: discount ? new Date() : null } };
+  if (!(await claim(app, req.body?.version))) { await undo(); sendError(res, CHANGED, 409); return; }
+  const change = { $set: { discount, discountNote: String(req.body?.note ?? '').trim().slice(0, 200), discountAt: discount ? new Date() : null, staffPromo: code } };
   await (isBooking(app) ? Booking.updateOne({ _id: app._id }, change) : Application.updateOne({ _id: app._id }, change));
+  if (code) await setPromoWorth(code, app._id, discount);
+  if (before) await giveBackPromo(before, app._id);
   const left = await settle(app);
   if (discount > now.discount) {
     const text = `You have a discount of ${rupees(discount)} on ${wordFor(app)} ${app.referenceId}. ${left.due > 0 ? `${rupees(left.due)} is left to pay.` : 'Everything is paid.'}`;
     await tellCustomer(app, 'Discount Added', text, updateEmail(app, 'Discount added', text));
   }
-  logActivity(req, 'update', 'Payment', `Discount ${rupees(now.discount)} to ${rupees(discount)}, ${app.referenceId}`);
+  logActivity(req, 'update', 'Payment', `Discount ${rupees(now.discount)} to ${rupees(discount)}${code ? `, code ${code}` : ''}, ${app.referenceId}`);
   sendSuccess(res, left, 'Discount saved');
 };
 
@@ -140,21 +160,26 @@ export const cancelPayment = async (req: AdminRequest, res: Response): Promise<v
   sendSuccess(res, left, 'Entry cancelled');
 };
 
-/** One month of money in and out, and every application and booking with something left to pay. */
-export const getPaymentBook = async (req: AdminRequest, res: Response): Promise<void> => {
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.month)) ? String(req.query.month) : istDay().slice(0, 7);
-  const [y, m] = month.split('-').map(Number);
-  const start = new Date(`${month}-01T00:00:00+05:30`);
-  const end = new Date(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01T00:00:00+05:30`);
-  const withNames = [{ path: 'visaType', select: 'name' }, { path: 'country', select: 'name flag' }];
+/** The money of one application or booking, for people who do not open the file itself. */
+export const getMoney = async (req: AdminRequest, res: Response): Promise<void> => {
+  const app = await findPayable(req.params.kind, { _id: req.params.id });
+  if (!app) { sendError(res, 'Not found', 404); return; }
+  const [more, user, money, payments] = await Promise.all([
+    teamFields(app),
+    User.findById(app.user).select('name email phone'), moneyOf(app), Payment.find(refTo(app)).sort({ createdAt: -1 }),
+  ]);
+  sendSuccess(res, {
+    application: { _id: app._id, referenceId: app.referenceId, moneyVersion: app.moneyVersion, discountNote: more.discountNote || '', staffPromo: more.staffPromo || '' },
+    user, money, payments,
+  });
+};
 
-  const [rows, open, openBookings] = await Promise.all([
-    Payment.find({ status: { $in: ['completed', 'cancelled'] }, paidAt: { $gte: start, $lt: end } })
-      .select('amount method status paidAt transactionId adminNote verifiedByName cancelledByName failureReason application booking user')
-      .populate('application', 'referenceId').populate('booking', 'referenceId').populate('user', 'name').sort({ paidAt: -1 }).limit(5000).lean(),
+/** Every application and booking with something left to pay. */
+export async function openDues() {
+  const [open, openBookings] = await Promise.all([
     Application.find({ paymentAmount: { $gt: 0 }, $or: [{ status: { $in: PRE_PAYMENT_STAGES } }, { startedUnpaid: true }] })
       .select('referenceId status paymentAmount discount startedUnpaid createdAt user visaType country')
-      .populate(withNames).populate('user', 'name phone').sort({ createdAt: 1 }).limit(2000),
+      .populate([{ path: 'visaType', select: 'name' }, { path: 'country', select: 'name flag' }]).populate('user', 'name phone').sort({ createdAt: 1 }).limit(2000),
     Booking.find({ paymentAmount: { $gt: 0 }, closed: null })
       .select('referenceId status service title paymentAmount discount closed createdAt user').populate('user', 'name phone').sort({ createdAt: 1 }).limit(2000),
   ]);
@@ -163,7 +188,7 @@ export const getPaymentBook = async (req: AdminRequest, res: Response): Promise<
     { $group: { _id: { $ifNull: ['$booking', '$application'] }, paid: { $sum: { $max: ['$amount', 0] } }, net: { $sum: '$amount' }, promo: { $sum: '$discountApplied' } } },
   ]);
   const sumOf = new Map(sums.map((s) => [String(s._id), s]));
-  const due = [
+  return [
     ...open.map((a) => {
       const money = moneyFrom(a, sumOf.get(String(a._id)));
       return { _id: a._id, referenceId: a.referenceId, status: a.status, createdAt: a.createdAt, user: a.user, visaType: a.visaType, country: a.country, paid: money.paid, due: money.due };
@@ -173,6 +198,21 @@ export const getPaymentBook = async (req: AdminRequest, res: Response): Promise<
       return { _id: b._id, referenceId: b.referenceId, status: b.status, service: b.service, title: b.title, createdAt: b.createdAt, user: b.user, paid: money.paid, due: money.due };
     }),
   ].filter((a) => a.due > 0).sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+}
+
+/** One month of money in and out, and every application and booking with something left to pay. */
+export const getPaymentBook = async (req: AdminRequest, res: Response): Promise<void> => {
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.month)) ? String(req.query.month) : istDay().slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const start = new Date(`${month}-01T00:00:00+05:30`);
+  const end = new Date(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01T00:00:00+05:30`);
+
+  const [rows, due] = await Promise.all([
+    Payment.find({ status: { $in: ['completed', 'cancelled'] }, paidAt: { $gte: start, $lt: end } })
+      .select('amount method status paidAt transactionId adminNote verifiedByName cancelledByName failureReason application booking user')
+      .populate('application', 'referenceId').populate('booking', 'referenceId').populate('user', 'name').sort({ paidAt: -1 }).limit(5000).lean(),
+    openDues(),
+  ]);
 
   // Agent credit is an invoice on their account, not money that came in.
   const real = rows.filter((r) => r.status === 'completed' && r.method !== 'credit');

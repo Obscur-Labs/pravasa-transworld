@@ -39,7 +39,7 @@ const COLUMNS = ['', 'App ID', 'Applicant', 'Country', 'Visa type', 'Status', 'A
 const EMPTY_FILTERS = { status: '', country: '', visaType: '', assignee: '', from: '', to: '' };
 
 export default function ApplicationsPage() {
-  const { can } = usePermissions();
+  const { can, role } = usePermissions();
   const canManage = can('applications', 'manage');
   const [applications, setApplications] = useState<Application[]>([]);
   const [total, setTotal] = useState(0);
@@ -247,14 +247,14 @@ export default function ApplicationsPage() {
           <span className="ml-auto flex flex-wrap items-center gap-2">
             <Button size="sm" variant="secondary" className="h-8" onClick={() => setStatusDialog(true)} disabled={busy}>Change status</Button>
             <Button size="sm" variant="secondary" className="h-8" onClick={exportCsv} disabled={exporting}><Download className="w-3.5 h-3.5 mr-1" />Export CSV</Button>
-            <span className="flex items-center gap-1.5">
+            {role !== 'expert' && <span className="flex items-center gap-1.5">
               <UserPlus className="w-4 h-4 text-sidebar-muted" />
               <NativeSelect className="h-8 w-auto text-xs" value="" disabled={busy} onChange={(e) => e.target.value && assign(e.target.value === 'none' ? '' : e.target.value)} aria-label="Assign to">
                 <option value="">Assign to...</option>
                 <option value="none">Nobody (unassign)</option>
                 {assignees.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}
               </NativeSelect>
-            </span>
+            </span>}
             <button type="button" onClick={() => setSelected(new Set())} aria-label="Clear selection" className="p-1.5 rounded hover:bg-sidebar-accent"><X className="w-4 h-4" /></button>
           </span>
         </div>

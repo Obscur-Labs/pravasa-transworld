@@ -10,17 +10,19 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
 import { getPaymentBook } from '@/lib/api';
+import { saveCsv } from '@/lib/books';
+import { usePermissions } from '@/lib/usePermissions';
 import { PAYMENT_METHOD_LABELS, formatCurrency, formatDate } from '@/lib/utils';
 import { BOOKING_SERVICES, BOOKING_STAGES, paidFor } from '@/lib/bookings';
 import { STATUS_LABELS, type ApplicationStatus, type BookingStage, type PaymentBookData } from '@/types';
 
 const thisMonth = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 7);
 
-/** Text a spreadsheet cannot run as a formula. */
-const cell = (v: string | number) => (typeof v === 'number' ? String(v) : `"${v.replace(/^(?=[=+\-@\t\r])/, "'").replaceAll('"', '""')}"`);
-
 /** What is left to collect, or all money in and out of one month. */
 export function PaymentBook({ view, version }: { view: 'due' | 'month'; version: number }) {
+  const { can } = usePermissions();
+  // Who cannot open the application gets a page with only its money.
+  const moneyAt = (kind: 'applications' | 'bookings', id: string) => (can(kind) ? `/${kind}/${id}#money` : `/payments/${kind}/${id}`);
   const [month, setMonth] = useState(thisMonth);
   const [data, setData] = useState<PaymentBookData | null>(null);
 
@@ -33,21 +35,13 @@ export function PaymentBook({ view, version }: { view: 'due' | 'month'; version:
     return () => { live = false; };
   }, [month, version]);
 
-  const save = () => {
-    const rows = [
-      ['Date', 'Number', 'Customer', 'Received', 'Returned', 'How', 'Reference', 'Note', 'Saved by', 'Cancelled'],
-      ...data!.rows.map((p) => [
-        formatDate(p.paidAt!), paidFor(p)?.ref || 'Deleted', p.user?.name || '', Math.max(0, p.amount), Math.max(0, -p.amount),
-        PAYMENT_METHOD_LABELS[p.method] || '', p.transactionId, p.adminNote, p.verifiedByName || '', p.status === 'cancelled' ? p.failureReason : '',
-      ]),
-    ];
-    const url = URL.createObjectURL(new Blob([`\ufeff${rows.map((r) => r.map(cell).join(',')).join('\r\n')}`], { type: 'text/csv' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `payments-${month}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const save = () => saveCsv(`payments-${month}`, [
+    ['Date', 'Number', 'Customer', 'Received', 'Returned', 'How', 'Reference', 'Note', 'Saved by', 'Cancelled'],
+    ...data!.rows.map((p) => [
+      formatDate(p.paidAt!), paidFor(p)?.ref || 'Deleted', p.user?.name || '', Math.max(0, p.amount), Math.max(0, -p.amount),
+      PAYMENT_METHOD_LABELS[p.method] || '', p.transactionId, p.adminNote, p.verifiedByName || '', p.status === 'cancelled' ? p.failureReason : '',
+    ]),
+  ]);
 
   const figures: [string, number | undefined][] = [
     ['Received this month', data?.received], ['Returned this month', data?.returned], ['Left to collect, all', data?.left],
@@ -79,7 +73,7 @@ export function PaymentBook({ view, version }: { view: 'due' | 'month'; version:
             <ul className="divide-y divide-border">
               {data.due.map((a) => (
                 <li key={a._id}>
-                  <Link href={`/${a.service ? 'bookings' : 'applications'}/${a._id}#money`} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4 hover:bg-muted/50">
+                  <Link href={moneyAt(a.service ? 'bookings' : 'applications', a._id)} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4 hover:bg-muted/50">
                     <span className="min-w-0">
                       <span className="block font-semibold text-foreground">{a.user?.name || 'Customer'} <span className="font-mono text-xs font-normal text-muted-foreground">{a.referenceId}</span></span>
                       <span className="block text-xs text-muted-foreground">{a.service ? `${BOOKING_SERVICES[a.service].label}, ${a.title}` : `${a.country?.name}, ${a.visaType?.name}`} &middot; {a.service ? BOOKING_STAGES[a.status as BookingStage].label : STATUS_LABELS[a.status as ApplicationStatus]}, opened {formatDate(a.createdAt)}</span>
@@ -103,7 +97,7 @@ export function PaymentBook({ view, version }: { view: 'due' | 'month'; version:
                   <span className="min-w-0">
                     <span className="block font-semibold text-foreground">{p.user?.name || 'Customer'}{' '}
                       {on
-                        ? <Link href={`${on.href}#money`} className="font-mono text-xs font-normal text-muted-foreground hover:underline">{on.ref}</Link>
+                        ? <Link href={moneyAt(on.kind, on.id)} className="font-mono text-xs font-normal text-muted-foreground hover:underline">{on.ref}</Link>
                         : <span className="text-xs font-normal text-muted-foreground">Deleted</span>}
                     </span>
                     <span className="block break-words text-xs text-muted-foreground">

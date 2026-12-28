@@ -34,6 +34,8 @@ import * as tours from '../controllers/admin/tours.controller';
 import * as chat from '../controllers/admin/chat.controller';
 import * as passports from '../controllers/admin/passports.controller';
 import * as badges from '../controllers/admin/badges.controller';
+import booksRoutes from './books.routes';
+import { notForExpert, officeOnly, ownWork } from '../services/staffScope.service';
 import { aiLimiter } from '../middleware/rateLimiter';
 
 // Every route needs a signed-in staff account. Module guards then apply by method:
@@ -52,8 +54,8 @@ router.get('/badges', badges.getBadges);
 
 // Team & Roles: super admins only, never a grantable module.
 router.use('/team', requireSuperAdmin);
-router.route('/team/roles').get(team.getRoles).post(team.createRole);
-router.route('/team/roles/:id').put(team.updateRole).delete(team.deleteRole);
+router.get('/team/roles', team.getRoles);
+router.delete('/team/roles/:id', team.deleteRole);
 router.route('/team/members').get(team.getMembers).post(team.createMember);
 router.route('/team/members/:id').get(team.getMember).put(team.updateMember).delete(team.deleteMember);
 router.get('/team/sign-ins', team.getSignIns);
@@ -73,6 +75,10 @@ router.get('/reports/gst', reports.getGstRegister);
 router.get('/reports/gst.csv', reports.downloadGstRegisterCsv);
 router.get('/reports/agents', reports.getAgentReport);
 router.get('/reports/sla', reports.getSlaReport);
+router.get('/reports/work', reports.getWorkReport);
+
+// Accounts: companies, ledgers, bills, invoices, GST and profit
+router.use('/books', requireModule('accounts'), booksRoutes);
 
 // Countries & Visas
 router.use(['/countries', '/visa-types'], requireModule('countries', { readableBy: ['applications'] }));
@@ -127,13 +133,18 @@ router.delete('/trash/:id', requireSuperAdmin, trash.deleteTrashItem);
 // Applications. Taking or returning money and discounts are payments actions, so they're checked first.
 router.post('/:kind(applications|bookings)/:id/money', requireModule('payments', { level: 'manage' }), money.recordMoney);
 router.put('/:kind(applications|bookings)/:id/discount', requireModule('payments', { level: 'manage' }), money.setDiscount);
+// The accounts role prints receipts without opening the application.
+router.get('/applications/:id/receipt', requireModule('applications', { readableBy: ['payments'] }), ownWork('applications'), apps.downloadApplicationReceipt);
+router.get('/bookings/:id/receipt', requireModule('bookings', { readableBy: ['payments'] }), ownWork('bookings'), bookings.downloadBookingReceipt);
 router.use('/applications', requireModule('applications'));
+router.use('/applications/:id', ownWork('applications'));
+router.put('/applications/:id/agent', officeOnly, agents.setApplicationAgent);
 router.get('/applications', apps.getApplications);
 router.get('/applications/assignees', apps.getAssignees);
 router.get('/applications/export.csv', apps.exportApplicationsCsv);
-router.post('/applications/bulk/assign', apps.assignApplications);
+router.post('/applications/bulk/assign', notForExpert, apps.assignApplications);
 router.post('/applications/bulk/status', apps.bulkUpdateStatus);
-router.put('/applications/:id/assign', apps.assignApplications);
+router.put('/applications/:id/assign', notForExpert, apps.assignApplications);
 router.get('/applications/:id', apps.getApplication);
 router.put('/applications/:id/status', apps.updateStatus);
 router.put('/applications/:id/document-review', apps.reviewDocument);
@@ -145,7 +156,6 @@ router.put('/applications/:id/courier/received', apps.markCourierReceived);
 router.get('/applications/:id/embassy-mail', embassyMail.getEmbassyMailDraft);
 router.post('/applications/:id/embassy-mail', embassyMail.sendApplicationEmbassyMail);
 router.get('/applications/:id/documents/zip', apps.downloadApplicationDocumentsZip);
-router.get('/applications/:id/receipt', apps.downloadApplicationReceipt);
 router.delete('/applications/:id', apps.deleteApplication);
 router.put('/applications/:id/vfs-appointment', upload.single('letter'), processing.updateVfsAppointment);
 router.get('/applications/:id/carry-checklist', processing.downloadCarryChecklist);
@@ -159,15 +169,15 @@ router.route('/applications/:id/notes').get(notes.getNotes).post(notes.addNote);
 
 // Flights, hotels, insurance and tours that customers asked for
 router.use('/bookings', requireModule('bookings'));
+router.use('/bookings/:id', ownWork('bookings'));
 router.route('/bookings').get(bookings.getBookings).post(bookings.createBooking);
 router.get('/bookings/assignees', bookings.getBookingAssignees);
 router.route('/bookings/:id').get(bookings.getBooking).delete(bookings.deleteBooking);
 router.post('/bookings/:id/offer', uploadApplicationDoc.single('file'), bookings.sendOffer);
 router.post('/bookings/:id/files', uploadApplicationDoc.array('files', 10), bookings.addFiles);
 router.route('/bookings/:id/files/:file').get(bookings.getFile).delete(bookings.removeFile);
-router.put('/bookings/:id/assign', bookings.assignBooking);
+router.put('/bookings/:id/assign', notForExpert, bookings.assignBooking);
 router.put('/bookings/:id/close', bookings.closeBooking);
-router.get('/bookings/:id/receipt', bookings.downloadBookingReceipt);
 
 // Ready tours
 router.use(['/tours', '/tour-rules'], requireModule('tours'));
@@ -197,6 +207,7 @@ router.post('/ai/generate', aiLimiter, ai.generateAiContent);
 // Payments
 router.use('/payments', requireModule('payments'));
 router.get('/payments', money.getPaymentBook);
+router.get('/payments/of/:kind(applications|bookings)/:id', money.getMoney);
 router.get('/payments/pending', payments.getPendingPayments);
 router.put('/payments/:id/approve', payments.approveUpiPayment);
 router.put('/payments/:id/reject', payments.rejectUpiPayment);
@@ -214,6 +225,8 @@ router.post('/users', users.createUser);
 router.put('/users/:userId', users.updateUser);
 router.delete('/users/:userId', users.deleteUser);
 router.get('/users/:userId/applications', apps.getUserApplications);
+// Passports and other papers are for the people who work on the applications.
+router.use('/users/:userId/vault', officeOnly);
 router.get('/users/:userId/vault', users.getUserVaultDocuments);
 router.get('/users/:userId/vault/zip', users.downloadUserVaultZip);
 router.patch('/users/:userId/promo-applicable', users.togglePromoApplicable);
@@ -228,6 +241,7 @@ router.get('/promo-codes/:id/history', promoCodes.getPromoHistory);
 
 // Inquiries: contact messages and service requests
 router.use(['/leads', '/inquiries'], requireModule('inquiries'));
+router.get('/inquiries/assignees', apps.getInquiryAssignees);
 router.get('/leads', leads.getLeads);
 router.patch('/leads/:id/read', leads.markLeadRead);
 router.delete('/leads/:id', leads.deleteLead);
@@ -236,6 +250,7 @@ router.patch('/inquiries/:id/read', inquiries.markServiceInquiryRead);
 router.patch('/inquiry-status/:kind/:id', requireModule('inquiries'), inquiries.setInquiryStatus);
 router.delete('/inquiries/:id', inquiries.deleteServiceInquiry);
 router.use('/message-templates', requireModule('applications'));
+router.use(['/message-templates', '/blog', '/testimonials', '/agents'], officeOnly);
 router.get('/message-templates', messageTemplates.getMessageTemplates);
 router.put('/message-templates/:trigger', messageTemplates.saveMessageTemplate);
 router.post('/message-templates/:trigger/test', messageTemplates.sendTestTemplate);
@@ -257,11 +272,12 @@ router.get('/agents/:id/statement', agents.getStatement);
 router.get('/agents/:id/statement.csv', agents.exportStatementCsv);
 router.post('/agents/:id/statement/email', agents.emailStatement);
 router.post('/agents/:id/payments', agents.recordAgentPayment);
+router.post('/agents/:id/payouts', agents.payAgent);
 router.get('/inquiries/reply-templates', inquiries.getReplyTemplates);
 router.put('/inquiries/reply-templates', inquiries.saveReplyTemplates);
 router.post('/inquiries/:kind(lead|inquiry)/:id/replies', inquiries.sendInquiryReply);
 router.patch('/inquiries/:kind(lead|inquiry)/:id/assign', inquiries.assignInquiry);
-router.post('/inquiries/inquiry/:id/booking', requireModule('bookings'), bookings.bookingFromInquiry);
+router.post('/inquiries/inquiry/:id/booking', bookings.bookingFromInquiry);
 router.post('/inquiries/:kind(lead|inquiry)/:id/convert', inquiries.convertInquiry);
 
 // Activity Logs: read-only module; clearing the log is for super admins.

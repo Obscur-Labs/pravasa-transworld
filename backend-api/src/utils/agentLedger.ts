@@ -18,7 +18,8 @@ export async function agentStatement(agentId: unknown, from: Date, to: Date) {
     balance = Math.round((balance + r.debit - r.credit) * 100) / 100;
     return { _id: r._id, date: r.date, kind: r.kind, description: r.description, reference: r.reference, debit: r.debit, credit: r.credit, balance };
   });
-  const invoiced = rows.reduce((s, r) => s + r.debit, 0);
+  const paidOut = rows.reduce((s, r) => s + (r.kind === 'payout' ? r.debit : 0), 0);
+  const invoiced = rows.reduce((s, r) => s + r.debit, 0) - paidOut;
   const received = rows.reduce((s, r) => s + r.credit, 0);
-  return { opening, invoiced, received, closing: balance, lines };
+  return { opening, invoiced, received, paidOut, closing: balance, lines };
 }

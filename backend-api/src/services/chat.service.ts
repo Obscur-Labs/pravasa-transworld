@@ -28,7 +28,7 @@ interface SayOptions {
 /** Open pages fetch again when they hear this. No text goes out, since every staff socket hears it. */
 function ping(userId: unknown, toCustomer: boolean) {
   try {
-    getIO().to('admin_room').emit('chat_changed', { user: String(userId) });
+    getIO().to('staff_room').emit('chat_changed', { user: String(userId) });
     if (toCustomer) getIO().to(`user_${userId}`).emit('chat_changed');
   } catch { /* sockets not running (e.g. serverless); open pages poll */ }
 }

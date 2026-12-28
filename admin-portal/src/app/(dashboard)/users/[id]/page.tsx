@@ -30,7 +30,7 @@ const statusVariant = (s: string) => {
 export default function CustomerProfilePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { can } = usePermissions();
+  const { can, role } = usePermissions();
   const [user, setUser] = useState<IUser | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
@@ -53,9 +53,10 @@ export default function CustomerProfilePage() {
         setUser(found || null);
       }),
       getUserApplications(id).then((r) => setApplications(r.data.data)),
-      getUserVaultDocuments(id).then((r) => setVaultDocs(r.data.data)).catch(() => {}),
+      // Papers are for the people who work on the applications.
+      role ? null : getUserVaultDocuments(id).then((r) => setVaultDocs(r.data.data)).catch(() => {}),
     ]).finally(() => setLoading(false));
-  }, [id]);
+  }, [id, role]);
 
   const handleDownloadVaultZip = async () => {
     setDownloadingZip(true);
@@ -175,8 +176,7 @@ export default function CustomerProfilePage() {
         <StatTile label="Total Spend" value={formatCurrency(totalSpend)} icon={DollarSign} tone="text-info bg-info/10" />
       </div>
 
-      {/* Vault Documents */}
-      <div className="mb-6">
+      {!role && <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
             <FolderArchive className="w-5 h-5 text-muted-foreground" />
@@ -224,7 +224,7 @@ export default function CustomerProfilePage() {
           </div>
         )}
         <Pagination {...vaultPagination} className="px-0" />
-      </div>
+      </div>}
 
       {/* Applications */}
       <div>

@@ -30,7 +30,7 @@ export const adminProtect = async (req: AdminRequest, res: Response, next: NextF
       sendError(res, 'Not authorized as admin', 403);
       return;
     }
-    const admin = await Admin.findById(decoded.id).populate('role', 'name permissions');
+    const admin = await Admin.findById(decoded.id).populate('role', 'name key permissions');
     if (!admin || !admin.isActive || !admin.username) {
       sendError(res, 'Your account is not active. Please sign in again.', 401);
       return;
@@ -73,5 +73,5 @@ export const requireModule = (module: ModuleKey, opts: { readableBy?: ModuleKey[
 
 export const requireSuperAdmin = (req: AdminRequest, res: Response, next: NextFunction): void => {
   if (req.admin?.isSuperAdmin) { req.permissionModule ??= 'team'; next(); return; }
-  sendError(res, 'Only a super admin can do this', 403);
+  sendError(res, 'Only an admin can do this', 403);
 };

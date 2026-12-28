@@ -22,7 +22,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/use-toast';
 import {
   getLeads, markLeadRead, deleteLead, getServiceInquiries, markServiceInquiryRead, deleteServiceInquiry, setInquiryStatus,
-  getReplyTemplates, getApplicationAssignees, assignInquiry,
+  getReplyTemplates, getInquiryAssignees, assignInquiry,
 } from '@/lib/api';
 import { formatDateTimeIST } from '@/lib/utils';
 import type { ContactLead, InquiryReply, InquiryService, InquiryStatus, ReplyTemplate, ServiceInquiry } from '@/types';
@@ -118,7 +118,7 @@ export default function InquiriesPage() {
       .catch(() => toast({ title: 'Could not load inquiries', variant: 'destructive' }))
       .finally(() => setLoading(false));
     getReplyTemplates().then((r) => setTemplates(r.data.data)).catch(() => {});
-    getApplicationAssignees().then((r) => setTeam(r.data.data)).catch(() => {});
+    getInquiryAssignees().then((r) => setTeam(r.data.data)).catch(() => {});
   }, []);
 
   const patch = (id: string, change: Partial<Item>) => setItems((prev) => prev.map((i) => (i._id === id ? { ...i, ...change } : i)));
@@ -337,16 +337,16 @@ export default function InquiriesPage() {
                   {item.convertedTo && (
                     <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-success">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      {item.convertedTo.booking
+                      {item.convertedTo.booking && can('bookings')
                         ? <Link href={`/bookings/${item.convertedTo.booking}`} className="hover:underline">Booking started: {item.convertedTo.visaName}</Link>
-                        : `Application started: ${item.convertedTo.visaName}`}
+                        : `${item.convertedTo.booking ? 'Booking' : 'Application'} started: ${item.convertedTo.visaName}`}
                     </p>
                   )}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Button size="sm" variant="outline" onClick={() => openReply(item)}>
                       <Reply className="w-3.5 h-3.5 mr-1.5" />Reply
                     </Button>
-                    {!item.convertedTo && item.tab in BOOKING_SERVICES && can('bookings', 'manage') && (
+                    {!item.convertedTo && item.tab in BOOKING_SERVICES && can('inquiries', 'manage') && (
                       <Button size="sm" onClick={() => setBookFor({ kind: 'inquiry', id: item._id, name: item.name, email: item.email })}>
                         <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Start a booking
                       </Button>
