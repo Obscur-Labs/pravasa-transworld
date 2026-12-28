@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/utils';
 import { Check, Link2, Loader2, Search, ShieldCheck, UserPlus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getParentCandidates, lookupParentApplication, verifyParentApplication } from '@/lib/api';
 import { STATUS_LABELS } from '@/types';
@@ -106,19 +107,19 @@ export default function ParentApplicationPicker({ countryId, from, to, value, on
     const selected = value?.applicationId === c._id;
     return (
       <button key={c._id} type="button" onClick={() => select(c)} disabled={!c.eligibility.ok} aria-pressed={selected}
-        className={`w-full text-left rounded-xl border-2 p-3 transition-colors ${
-          selected ? 'border-brand-500 bg-brand-50/50' : c.eligibility.ok ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-70 cursor-not-allowed'
+        className={`w-full text-left rounded-[18px] border-2 p-4 transition-colors ${
+          selected ? 'border-brand-600 bg-brand-50' : c.eligibility.ok ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-70 cursor-not-allowed'
         }`}>
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-mono text-xs font-semibold text-slate-900">{c.referenceId}</span>
-          <span className="text-xs text-slate-500">{c.visaName}</span>
+          <span className="font-mono text-sm font-semibold text-slate-900">{c.referenceId}</span>
+          <span className="text-sm text-slate-500">{c.visaName}</span>
           {selected && <Check className="w-4 h-4 text-green-600 ml-auto" />}
         </div>
-        <p className="text-xs text-slate-500 mt-1">
+        <p className="text-sm text-slate-500 mt-1">
           {c.adults.map((a) => a.name || a.label).join(', ') || 'No adult traveller'}
           {c.from && <> · {fmt(c.from)} to {fmt(c.to)}</>} · {STATUS_LABELS[c.status]}
         </p>
-        {!c.eligibility.ok && <p className="text-xs font-medium text-red-600 mt-1">{c.eligibility.reason}</p>}
+        {!c.eligibility.ok && <p className="text-sm font-medium text-red-700 mt-1">{c.eligibility.reason}</p>}
       </button>
     );
   };
@@ -127,75 +128,69 @@ export default function ParentApplicationPicker({ countryId, from, to, value, on
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">
+      <p className="text-slate-500">
         A child travelling without an adult on this application must be linked to a parent&apos;s application to the same country.
         The child&apos;s dates must fall within the parent&apos;s trip.
       </p>
 
       <div>
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Your applications</p>
+        <p className="text-[17px] font-bold mb-2">Your applications</p>
         {candidates === null ? (
-          <p className="text-sm text-slate-400 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Loading...</p>
+          <p className="text-sm text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Loading...</p>
         ) : own.length === 0 ? (
-          <p className="text-sm text-slate-400">You have no applications to this country yet. Search below, or add the parent to this application.</p>
+          <p className="text-slate-500">You have no applications to this country yet. Search below, or add the parent to this application.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{own.map(card)}</div>
         )}
       </div>
 
       <div>
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Parent filed separately?</p>
+        <p className="text-[17px] font-bold mb-2">Parent filed separately?</p>
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden />
             <Input className="pl-9" placeholder="Application ID (PRS-...) or parent's passport number" value={query}
               onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && query.trim() && search()} aria-label="Find parent application" />
           </div>
-          <button type="button" onClick={search} disabled={searching || !query.trim()}
-            className="px-4 rounded-lg bg-brand-600 hover:bg-brand-950 text-white text-sm font-semibold disabled:opacity-50">
-            {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Find'}
-          </button>
+          <Button type="button" className="shrink-0" onClick={search} disabled={searching || !query.trim()}>{searching ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Find'}</Button>
         </div>
-        {searchError && <p className="text-xs text-red-600 mt-1" role="alert">{searchError}</p>}
+        {searchError && <p className="text-sm text-red-700 mt-1" role="alert">{searchError}</p>}
         {found && <div className="mt-2">{card(found)}</div>}
       </div>
 
       {value && (
-        <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-4 space-y-3">
+        <div className="rounded-[18px] bg-slate-50 p-4 space-y-3">
           <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
             <Link2 className="w-4 h-4 text-brand-600" />Linking to {value.ref}
           </p>
           {!value.own && !value.verified && (
             <div>
-              <p className="text-xs text-slate-600 mb-1.5">This application belongs to another account. Confirm the parent&apos;s date of birth to link it.</p>
+              <p className="text-sm text-slate-600 mb-1.5">This application belongs to another account. Confirm the parent&apos;s date of birth to link it.</p>
               <div className="flex gap-2 items-center">
                 <Input type="date" className="w-48" value={value.dob} onChange={(e) => onChange({ ...value, dob: e.target.value })} aria-label="Parent's date of birth" />
-                <button type="button" onClick={verify} disabled={verifying || !value.dob}
-                  className="px-3 h-10 rounded-lg border-2 border-brand-900 text-brand-900 text-sm font-semibold disabled:opacity-50">
-                  {verifying ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify'}
-                </button>
+                <Button type="button" variant="outline" onClick={verify} disabled={verifying || !value.dob}>{verifying ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Verify'}</Button>
               </div>
-              {verifyError && <p className="text-xs text-red-600 mt-1" role="alert">{verifyError}</p>}
+              {verifyError && <p className="text-sm text-red-700 mt-1" role="alert">{verifyError}</p>}
             </div>
           )}
           {value.verified && !value.own && (
-            <p className="text-xs text-green-700 flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" />Parent verified</p>
+            <p className="text-sm text-green-700 flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" />Parent verified</p>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {value.adults.map((a) => {
               const link = value.parents.find((p) => p.key === a.key);
               return (
-                <div key={a.key} className="rounded-lg border border-slate-200 bg-white p-3">
+                <div key={a.key} className="rounded-[14px] border border-slate-200 bg-white p-3.5">
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={!!link} onChange={() => toggleAdult(a.key)} className="w-4 h-4 rounded" />
-                    <span className="text-sm font-semibold text-slate-900">{a.name || a.label}</span>
+                    <input type="checkbox" checked={!!link} onChange={() => toggleAdult(a.key)} className="h-5 w-5 rounded accent-brand-600" />
+                    <span className="text-base font-bold">{a.name || a.label}</span>
                   </label>
                   {link && (
                     <div className="flex gap-1.5 mt-2" role="radiogroup" aria-label={`Relation of ${a.label}`}>
                       {RELATIONS.map((r) => (
                         <button key={r.value} type="button" role="radio" aria-checked={link.relation === r.value}
                           onClick={() => onChange({ ...value, parents: value.parents.map((p) => (p.key === a.key ? { ...p, relation: r.value } : p)) })}
-                          className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${link.relation === r.value ? 'bg-brand-900 text-white border-brand-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                          className="chip px-3.5 text-[15px] aria-checked:border-brand-950 aria-checked:bg-brand-950 aria-checked:text-white">
                           {r.label}
                         </button>
                       ))}
@@ -205,14 +200,14 @@ export default function ParentApplicationPicker({ countryId, from, to, value, on
               );
             })}
           </div>
-          <p className="text-xs text-green-700 flex items-center gap-1">
+          <p className="text-sm text-green-700 flex items-center gap-1">
             <Check className="w-3.5 h-3.5" />The parent&apos;s passport copy is taken from {value.ref}; the child&apos;s birth certificate is still needed.
           </p>
         </div>
       )}
 
       {showErrors && !parentLinkValid(value) && (
-        <p className="text-xs text-red-600" role="alert">
+        <p className="text-sm text-red-700" role="alert">
           {!value ? 'Pick the parent or guardian application.' : !value.parents.length ? 'Tick which adult is the parent or guardian.' : "Verify the parent's date of birth."}
         </p>
       )}
