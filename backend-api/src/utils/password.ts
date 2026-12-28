@@ -22,7 +22,13 @@ export async function verifyPassword(password: string, stored: string | undefine
 }
 
 /** Returns an error message, or null when the password is acceptable. */
+// The first password of an admin when SUPER_ADMIN_PASSWORD isn't set. It is written here for
+// everybody to read, so it only opens a server on somebody's own computer.
+export const DEFAULT_ADMIN_PASSWORD = 'Pravasa@123';
+export const defaultPasswordRefused = () => process.env.NODE_ENV === 'production' || !!process.env.RENDER;
+
 export function passwordProblem(password: unknown): string | null {
+  if (password === DEFAULT_ADMIN_PASSWORD) return 'This password is publicly known. Choose another one';
   if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) {
     return `Password must be at least ${PASSWORD_MIN_LENGTH} characters`;
   }

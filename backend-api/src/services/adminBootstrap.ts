@@ -3,10 +3,7 @@ import Admin from '../models/Admin';
 import ActivityLog, { logRetentionDays } from '../models/ActivityLog';
 import AdminRole from '../models/AdminRole';
 import { STAFF_ROLES } from '../config/permissions';
-import { hashPassword, passwordProblem } from '../utils/password';
-
-// Used when SUPER_ADMIN_PASSWORD isn't set. Accounts on it are asked to change it.
-export const DEFAULT_ADMIN_PASSWORD = 'Pravasa@123';
+import { DEFAULT_ADMIN_PASSWORD, defaultPasswordRefused, hashPassword, passwordProblem, verifyPassword } from '../utils/password';
 
 const toUsername = (email: string | undefined) =>
   (email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
@@ -65,6 +62,20 @@ export async function syncStaffRoles(): Promise<void> {
  * Passwords set from the panel are never overwritten otherwise.
  */
 export async function bootstrapAdmins(): Promise<void> {
+  await syncAdmins();
+  if (defaultPasswordRefused()) await warnOfDefaultPasswords();
+}
+
+async function warnOfDefaultPasswords(): Promise<void> {
+  const admins = await Admin.find({ username: { $exists: true } }).select('username +passwordHash');
+  for (const { username, passwordHash } of admins) {
+    if (await verifyPassword(DEFAULT_ADMIN_PASSWORD, passwordHash)) {
+      console.warn(`[ADMIN] "${username}" is still on the default password and cannot sign in here. Set a new one in Team & Roles, or start once with SUPER_ADMIN_PASSWORD and SUPER_ADMIN_RESET_PASSWORD=true.`);
+    }
+  }
+}
+
+async function syncAdmins(): Promise<void> {
   await syncActivityLogRetention().catch((err) => console.error('[ADMIN] Activity log retention update failed', err));
   await Admin.collection.updateMany({ role: { $type: 'string' } }, { $unset: { role: '' } });
   await Admin.syncIndexes();
@@ -73,7 +84,7 @@ export async function bootstrapAdmins(): Promise<void> {
   const username = (process.env.SUPER_ADMIN_USERNAME || 'admin').trim().toLowerCase();
   const envPassword = process.env.SUPER_ADMIN_PASSWORD || '';
   const password = envPassword || DEFAULT_ADMIN_PASSWORD;
-  const problem = passwordProblem(password);
+  const problem = envPassword && passwordProblem(envPassword);
   if (problem) { console.error(`[ADMIN] SUPER_ADMIN_PASSWORD rejected: ${problem}`); return; }
   // Without our own password in the environment, the default is public knowledge.
   const mustChangePassword = !envPassword;
