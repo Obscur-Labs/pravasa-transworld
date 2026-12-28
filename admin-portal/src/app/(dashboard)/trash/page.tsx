@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Loader2, RotateCcw, Trash2, AlertTriangle, Globe2, CreditCard, LayoutTemplate, MessageSquare, FileText, Users, ScrollText } from 'lucide-react';
+import { Loader2, RotateCcw, Trash2, AlertTriangle, Globe2, CreditCard, LayoutTemplate, MessageSquare, FileText, Users, ScrollText, PlaneTakeoff, Palmtree } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -23,6 +23,8 @@ const TYPE_ICON: Record<TrashEntityType, React.ComponentType<{ className?: strin
   serviceInquiry: MessageSquare,
   application: FileText,
   user: Users,
+  booking: PlaneTakeoff,
+  tour: Palmtree,
 };
 
 const TYPE_BADGE: Record<TrashEntityType, string> = {
@@ -34,6 +36,8 @@ const TYPE_BADGE: Record<TrashEntityType, string> = {
   serviceInquiry: 'bg-warning/10 text-warning border-warning/20',
   application: 'bg-success/10 text-success border-success/20',
   user: 'bg-destructive/10 text-destructive border-destructive/20',
+  booking: 'bg-success/10 text-success border-success/20',
+  tour: 'bg-info/10 text-info border-info/20',
 };
 
 export default function TrashPage() {

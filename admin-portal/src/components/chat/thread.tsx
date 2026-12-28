@@ -109,7 +109,9 @@ export function Thread({ userId, draft, setDraft, onBack, onChanged }: {
           <div key={m._id} className={cn('grid max-w-[85%] gap-1 rounded-2xl px-4 py-2.5 text-sm sm:max-w-[70%]', LOOK[m.by])}>
             <span className="flex flex-wrap items-center gap-x-2 text-xs opacity-80">
               <b>{m.by === 'auto' ? 'Automatic' : m.by === 'note' ? `Team note, ${m.name}` : m.name}</b>
-              {m.applicationRef && <span className="font-mono">{m.applicationRef}</span>}
+              {m.applicationRef && (m.booking
+                ? <Link href={`/bookings/${m.booking}`} className="font-mono underline">{m.applicationRef}</Link>
+                : <span className="font-mono">{m.applicationRef}</span>)}
               <time dateTime={m.createdAt}>{chatTime(m.createdAt)}</time>
             </span>
             {m.fileName ? (

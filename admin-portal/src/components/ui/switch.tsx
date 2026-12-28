@@ -6,15 +6,18 @@ interface SwitchProps {
   tone?: 'success' | 'violet';
   /** Native tooltip, handy for explaining why a toggle is disabled. */
   title?: string;
+  /** What it turns on, when no text label wraps it. */
+  label?: string;
 }
 
-export function Switch({ checked, onChange, disabled, tone = 'success', title }: SwitchProps) {
+export function Switch({ checked, onChange, disabled, tone = 'success', title, label }: SwitchProps) {
   const onBg = tone === 'violet' ? 'bg-violet-500' : 'bg-success';
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       onClick={onChange}
       disabled={disabled}
       title={title}

@@ -262,6 +262,7 @@ export interface Application {
   adults: number;
   children: number;
   travelDate: string;
+  travelEndDate?: string | null;
   rejectionReason: string;
   processingReferenceNumber?: string;
   embassyName?: string;
@@ -328,8 +329,36 @@ export interface Notification {
   type: string;
   /** Set when the notification is about a specific application, makes it clickable through to it. */
   application?: string | null;
+  booking?: string | null;
   read: boolean;
   createdAt: string;
+}
+
+export type BookingService = 'flight' | 'hotel' | 'insurance' | 'tour';
+export type BookingStage = 'asked' | 'offer' | 'booking' | 'delivered';
+
+/** A flight, hotel, insurance or tour. Nothing is booked before the customer says yes to the price. */
+export interface Booking {
+  _id: string;
+  referenceId: string;
+  service: BookingService;
+  application: string | { _id: string; referenceId: string } | null;
+  status: BookingStage;
+  closed: { at: string; reason: string } | null;
+  title: string;
+  summary: string;
+  details: { key: string; label: string; value: string }[];
+  startDate: string;
+  endDate: string;
+  people: number;
+  offer: { offerId: string; price: number; text: string; at: string; fileName: string } | null;
+  change: string;
+  acceptedAt: string | null;
+  deliveredAt: string | null;
+  files: { _id: string; name: string; at: string }[];
+  createdAt: string;
+  /** Lists only: what is left to pay. */
+  due?: number;
 }
 
 export interface VisaFile {

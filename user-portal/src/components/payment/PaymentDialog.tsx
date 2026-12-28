@@ -9,7 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
-import { startPayment, submitPayment } from '@/lib/api';
+import { startPayment, submitPayment, type PaidKind } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 
 type Method = 'upi' | 'bank_transfer';
@@ -31,7 +31,9 @@ interface PaymentSession {
 }
 
 interface Props {
-  applicationId: string;
+  kind?: PaidKind;
+  /** The application or booking to pay for. */
+  paidId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   promoCode?: string;
@@ -100,7 +102,7 @@ function CopyRow({ label, value, hint }: { label: string; value: string; hint?: 
   );
 }
 
-export default function PaymentDialog({ applicationId, open, onOpenChange, promoCode, onSubmitted }: Props) {
+export default function PaymentDialog({ kind = 'applications', paidId, open, onOpenChange, promoCode, onSubmitted }: Props) {
   const [session, setSession] = useState<PaymentSession | null>(null);
   const [loadError, setLoadError] = useState('');
   const [method, setMethod] = useState<Method>('upi');
@@ -125,7 +127,7 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
     setTicked({});
     setPart(null);
     setPartError('');
-    startPayment(applicationId, { promoCode })
+    startPayment(kind, paidId, { promoCode })
       .then((r) => {
         const s: PaymentSession = r.data.data;
         setSession(s);
@@ -136,7 +138,7 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
         setLoadError(err.response?.data?.message || 'Could not start the payment. Please try again.');
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, applicationId, promoCode]);
+  }, [open, kind, paidId, promoCode]);
 
   // Preview URL for an image screenshot, released when it changes.
   useEffect(() => {
@@ -156,7 +158,7 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
     setChanging(true);
     setPartError('');
     try {
-      setSession((await startPayment(applicationId, { promoCode, amount })).data.data);
+      setSession((await startPayment(kind, paidId, { promoCode, amount })).data.data);
       setPart(null);
     } catch (err: any) {
       setPartError(err.response?.data?.message || 'Please try again.');
@@ -188,7 +190,7 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
     if (!session || !canSubmit) return;
     setSubmitting(true);
     try {
-      await submitPayment(applicationId, {
+      await submitPayment(kind, paidId, {
         paymentId: session.paymentId, method, utr: cleanRef, acceptedTerms: session.terms, screenshot: proof,
       });
       setStep('done');
@@ -217,7 +219,7 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
                 {session && !showTabs ? (method === 'upi' ? 'Pay by UPI' : 'Pay by bank transfer') : 'Make a payment'}
               </Dialog.Title>
               <Dialog.Description className="text-xs text-brand-200 mt-0.5">
-                {session ? `Application ${session.referenceId}` : 'Preparing your payment'}
+                {session ? `${kind === 'bookings' ? 'Booking' : 'Application'} ${session.referenceId}` : 'Preparing your payment'}
               </Dialog.Description>
             </div>
             <Dialog.Close
@@ -463,7 +465,7 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
                 </p>
                 <div className="mt-4 flex w-full items-start gap-2 rounded-xl bg-brand-50 p-3 text-left text-xs text-brand-800">
                   <Clock className="w-4 h-4 shrink-0" />
-                  <p>Visa processing starts once the payment is verified. You will get an email and a notification either way.</p>
+                  <p>{kind === 'bookings' ? '' : 'Visa processing starts once the payment is verified. '}You will get an email and a notification either way.</p>
                 </div>
                 <Button className="mt-5 w-full" onClick={() => onOpenChange(false)}>Done</Button>
               </div>

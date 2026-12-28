@@ -9,6 +9,7 @@ import { getBusinessInfo } from '../controllers/public/businessInfo.controller';
 import { optionalAuth } from '../middleware/auth.middleware';
 import { inquiryLimiter, reviewLimiter } from '../middleware/rateLimiter';
 import { getPost, getPosts } from '../controllers/public/blog.controller';
+import { getTour, getTours } from '../controllers/public/tours.controller';
 import { getTestimonials, getTestimonialSummary, submitTestimonial } from '../controllers/public/testimonials.controller';
 
 const router = asyncRouter();
@@ -23,6 +24,8 @@ router.get('/blog/:slug', getPost);
 router.get('/testimonials', getTestimonials);
 router.get('/testimonials/summary', getTestimonialSummary);
 router.post('/testimonials', reviewLimiter, submitTestimonial);
+router.get('/tours', getTours);
+router.get('/tours/:slug', getTour);
 router.post('/inquiries/:service', inquiryLimiter, submitServiceInquiry);
 router.get('/promos', getWebsitePromos);
 router.get('/visa-config', getPublicVisaConfig);

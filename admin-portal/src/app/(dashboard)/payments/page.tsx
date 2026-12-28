@@ -15,6 +15,7 @@ import { getPendingPayments } from '@/lib/api';
 import { useSocket } from '@/components/providers/SocketProvider';
 import { PaymentProofLink } from '@/components/shared/payment-proof-link';
 import { PAYMENT_METHOD_LABELS, deadlineLabel, formatCurrency, formatDateTimeIST, timeAgo } from '@/lib/utils';
+import { paidFor } from '@/lib/bookings';
 import type { PaymentQueueTab, PendingPayment } from '@/types';
 
 const TABS: { key: PaymentQueueTab; label: string }[] = [
@@ -139,17 +140,18 @@ export default function PaymentVerificationPage() {
               const due = deadlineOf(p, hours);
               const deadline = due ? deadlineLabel(due) : null;
               const utr = p.utr || '';
+              const on = paidFor(p);
               return (
                 <li key={p._id} className="p-4 flex flex-col lg:flex-row lg:items-center gap-4">
                   <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2">
                     <div className="col-span-2 sm:col-span-1 min-w-0">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Application</p>
-                      {p.application ? (
-                        <Link href={`/applications/${p.application._id}`} className="font-semibold text-foreground hover:underline font-mono">
-                          {p.application.referenceId}
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{p.booking ? 'Booking' : 'Application'}</p>
+                      {on ? (
+                        <Link href={on.href} className="font-semibold text-foreground hover:underline font-mono">
+                          {on.ref}
                         </Link>
                       ) : <p className="text-muted-foreground">Deleted</p>}
-                      <p className="text-xs text-muted-foreground truncate">{p.user?.name} &middot; {p.application?.visaType?.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{p.user?.name} &middot; {p.booking?.title || p.application?.visaType?.name}</p>
                     </div>
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Expected / received</p>

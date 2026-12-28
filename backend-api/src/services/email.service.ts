@@ -392,13 +392,13 @@ export async function sendPaymentReviewEmail(
   email: string,
   name: string,
   referenceId: string,
-  applicationId: string,
+  target: { path: string; word: string },
   outcome: { verified: true; amount: number; left: number } | { verified: false; reason: string }
 ): Promise<void> {
   const title = outcome.verified ? 'Payment Verified' : 'Payment Could Not Be Verified';
   const body = outcome.verified
     ? `we received your payment of <strong>&#8377;${outcome.amount.toLocaleString('en-IN')}</strong>. ${outcome.left > 0 ? `<strong>&#8377;${outcome.left.toLocaleString('en-IN')}</strong> is left to pay.` : 'Everything is paid. Thank you.'}`
-    : `We could not match your payment to our bank records: <strong>${escapeHtml(outcome.reason)}</strong>. No processing has started. Please check the details and submit the payment again from your application page, or reply to our support team.`;
+    : `We could not match your payment to our bank records: <strong>${escapeHtml(outcome.reason)}</strong>. No processing has started. Please check the details and submit the payment again from its page, or reply to our support team.`;
   console.log(`[PAYMENT_REVIEW] ${title} → ${email} | ref: ${referenceId}`);
   await sendMail(
     email,
@@ -409,10 +409,10 @@ export async function sendPaymentReviewEmail(
         <div style="padding: 40px 32px;">
           <p style="color: #061E27; font-size: 16px; margin: 0 0 16px;">Hi ${escapeHtml(name)},</p>
           <p style="color: #475569; font-size: 15px; margin: 0 0 32px;">
-            Application <strong>${referenceId}</strong>: ${body}
+            Your ${target.word} <strong>${referenceId}</strong>: ${body}
           </p>
-          <a href="${frontendUrl}/applications/${applicationId}" style="display: inline-block; background: #165874; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">
-            View Application
+          <a href="${frontendUrl}${target.path}" style="display: inline-block; background: #165874; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">
+            Open my ${target.word}
           </a>
         </div>
         ${footer()}
@@ -463,7 +463,7 @@ export async function sendAdminPaymentAlert(
         <div style="padding: 32px;">
           <p style="color: #475569; font-size: 15px; margin: 0 0 20px;">${intro}</p>
           <table style="width: 100%; border-collapse: collapse; margin: 0 0 24px;">
-            ${row('Application', escapeHtml(p.referenceId))}
+            ${row('Number', escapeHtml(p.referenceId))}
             ${row('Customer', escapeHtml(p.customerName))}
             ${row('Amount', amount)}
             ${row('Method', escapeHtml(p.method))}

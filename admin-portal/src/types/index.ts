@@ -549,20 +549,87 @@ export interface Money {
   extra: number;
 }
 
+export type BookingService = 'flight' | 'hotel' | 'insurance' | 'tour';
+/** asked: price to send. offer: the customer decides. booking: they said yes. delivered: tickets are sent. */
+export type BookingStage = 'asked' | 'offer' | 'booking' | 'delivered';
+
+export interface Booking {
+  _id: string;
+  referenceId: string;
+  user: { _id: string; name: string; email?: string; phone: string } | null;
+  service: BookingService;
+  application: { _id: string; referenceId: string } | null;
+  status: BookingStage;
+  closed: { at: string; reason: string; by: string } | null;
+  title: string;
+  summary: string;
+  startDate: string;
+  endDate: string;
+  people: number;
+  offer: { price: number; taxable: number; gst: number; text: string; fileName: string; by: string; at: string } | null;
+  change: string;
+  acceptedAt: string | null;
+  deliveredAt: string | null;
+  files: { _id: string; name: string; at: string }[];
+  assignedTo: { _id: string; name: string } | null;
+  paymentAmount: number;
+  discountNote?: string;
+  moneyVersion?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface BookingRow extends Booking { due: number }
+export interface BookingDetail extends Booking {
+  details: { key: string; label: string; value: string }[];
+  contact: { name: string; phone: string; email: string; location: string };
+}
+
+export interface DateSpan { from: string; to: string }
+export interface Tour {
+  _id: string;
+  slug: string;
+  name: string;
+  type: 'domestic' | 'international';
+  country: { _id: string; name: string; images?: string[]; isActive: boolean } | null;
+  region: string;
+  route: { city: string; nights: number }[];
+  nights: number;
+  options: { name: string; price: number; rates: number[]; hotels: { city: string; hotel: string; room: string }[] }[];
+  sizes: { people: number; car: string }[];
+  valid: (DateSpan & { closed: DateSpan[] }) | null;
+  price: number;
+  people: number;
+  meals: string;
+  vehicle: string;
+  includes: string[];
+  excludes: string[];
+  highlights: string[];
+  notes: string[];
+  plan: { title: string; text: string; places: { name: string; text: string }[] }[];
+  photo: string;
+  live: boolean;
+  /** Only sent to members with full access to tours. */
+  cost?: { supplier: string; code: string; profit: number; notes: string; options: { per: number[]; bed: number; child: number; small: number; meals: number }[] } | null;
+}
+export interface TourRules { live: boolean; payment: string; change: string; cancel: string; other: string }
+
 export interface PaymentBookData {
   month: string;
   received: number;
   returned: number;
   left: number;
-  rows: (Payment & { application: { _id: string; referenceId: string } | null; user: { name: string } | null })[];
+  rows: (Payment & { application?: { _id: string; referenceId: string } | null; booking?: { _id: string; referenceId: string } | null; user: { name: string } | null })[];
   due: {
-    _id: string; referenceId: string; status: ApplicationStatus; createdAt: string; paid: number; due: number;
-    user: { name: string } | null; visaType: { name: string } | null; country: { name: string } | null;
+    _id: string; referenceId: string; status: ApplicationStatus | BookingStage; createdAt: string; paid: number; due: number;
+    /** Set on a travel booking, in place of the visa. */
+    service?: BookingService; title?: string;
+    user: { name: string } | null; visaType?: { name: string } | null; country?: { name: string } | null;
   }[];
 }
 
 /** A submitted UPI or bank payment in the verification queue, with its application and customer. */
 export interface PendingPayment extends Payment {
+  booking?: { _id: string; referenceId: string; title: string } | null;
   application: { _id: string; referenceId: string; status: ApplicationStatus; visaType?: { name: string }; country?: { name: string; flag: string }; adults?: number; children?: number } | null;
   user: { _id: string; name: string; email: string; phone: string } | null;
   promoCode?: { code: string } | null;
@@ -728,7 +795,7 @@ export interface VisaFile {
   url: string;
 }
 
-export type TrashEntityType = 'country' | 'visaType' | 'formPreset' | 'termPreset' | 'contactLead' | 'serviceInquiry' | 'application' | 'user';
+export type TrashEntityType = 'country' | 'visaType' | 'formPreset' | 'termPreset' | 'contactLead' | 'serviceInquiry' | 'application' | 'user' | 'booking' | 'tour';
 
 export interface TrashItem {
   _id: string;
@@ -842,7 +909,8 @@ export interface AdminNotification {
   message: string;
   type: string;
   application: string | null;
-  /** The application's number, for grouping. */
+  booking?: string | null;
+  /** The application's or booking's number, for grouping. */
   applicationRef?: string;
   /** Set on @mentions; only that member sees it. */
   recipient?: string | null;
@@ -865,7 +933,7 @@ export interface ActivityLog {
   createdAt: string;
 }
 
-export type InquiryService = 'flight' | 'hotel' | 'transport' | 'insurance' | 'forex' | 'b2b_agent';
+export type InquiryService = 'flight' | 'hotel' | 'transport' | 'insurance' | 'forex' | 'b2b_agent' | 'tour';
 export type InquiryStatus = 'new' | 'open' | 'awaiting_customer' | 'converted' | 'closed';
 
 /** A request from one of the website's "More Services" forms. */
@@ -883,7 +951,7 @@ export interface ServiceInquiry {
   status?: InquiryStatus;
   assignedTo?: string | null;
   replies?: InquiryReply[];
-  convertedTo?: { user: string; draft: string; visaName: string; at: string } | null;
+  convertedTo?: { user: string; draft?: string; booking?: string; visaName: string; at: string } | null;
   createdAt: string;
 }
 
@@ -900,6 +968,6 @@ export interface ContactLead {
   status?: InquiryStatus;
   assignedTo?: string | null;
   replies?: InquiryReply[];
-  convertedTo?: { user: string; draft: string; visaName: string; at: string } | null;
+  convertedTo?: { user: string; draft?: string; booking?: string; visaName: string; at: string } | null;
   createdAt: string;
 }

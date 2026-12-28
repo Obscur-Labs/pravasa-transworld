@@ -10,8 +10,9 @@ import * as profile from '../controllers/user/profile.controller';
 import * as promos from '../controllers/user/promoCodes.controller';
 import * as drafts from '../controllers/user/drafts.controller';
 import * as parentLink from '../controllers/user/parentLink.controller';
+import * as bookings from '../controllers/user/bookings.controller';
 import * as chat from '../controllers/user/chat.controller';
-import { chatFileLimiter, chatTextLimiter, parentLookupLimiter } from '../middleware/rateLimiter';
+import { bookingLimiter, chatFileLimiter, chatTextLimiter, parentLookupLimiter } from '../middleware/rateLimiter';
 
 const router = asyncRouter();
 router.use(protect);
@@ -51,12 +52,18 @@ router.post('/applications/:id/documents', uploadApplicationDoc.single('file'), 
 router.post('/applications/:id/documents/from-vault', apps.addDocumentFromVault);
 router.post('/applications/:id/form-answer', apps.answerFilledForm);
 router.put('/applications/:id/courier', apps.submitCourierDetails);
-router.post('/applications/:id/payment/start', payments.startPayment);
+router.post('/:kind(applications|bookings)/:id/payment/start', payments.startPayment);
 // Optional screenshot of the payment rides along as a multipart file.
-router.post('/applications/:id/payment/submit', upload.single('screenshot'), payments.submitPayment);
+router.post('/:kind(applications|bookings)/:id/payment/submit', upload.single('screenshot'), payments.submitPayment);
 // Earlier UPI-only paths, kept so a site built before bank transfer keeps working.
-router.post('/applications/:id/payment/upi', payments.startPayment);
-router.post('/applications/:id/payment/upi/submit', payments.submitPayment);
+router.post('/:kind(applications)/:id/payment/upi', payments.startPayment);
+router.post('/:kind(applications)/:id/payment/upi/submit', payments.submitPayment);
+
+// Flights, hotels, insurance and tours
+router.route('/bookings').get(bookings.getBookings).post(bookingLimiter, bookings.createBooking);
+router.get('/bookings/:id', bookings.getBooking);
+router.post('/bookings/:id/offer', bookings.answerOffer);
+router.get('/bookings/:id/files/:file', bookings.getBookingFile);
 
 // Saved apply-flow progress
 router.get('/agent-account', apps.getAgentAccount);

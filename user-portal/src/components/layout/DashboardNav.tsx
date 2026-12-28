@@ -18,7 +18,8 @@ export const NAV_ITEMS: Item[] = [
 ];
 const TABS: Item[] = [NAV_ITEMS[0], NAV_ITEMS[1], { href: '/apply', label: 'Apply', icon: Plus }, NAV_ITEMS[2], { href: '/chat', label: 'Chat', icon: MessageCircle }];
 
-const isActive = (path: string, href: string) => path === href || path.startsWith(href + '/');
+// Travel bookings are listed under Applications.
+const isActive = (path: string, href: string) => path === href || path.startsWith(href + '/') || (href === '/applications' && path.startsWith('/bookings/'));
 
 /** Pages this customer can open; the agent page only for agents. */
 export function useNavItems() {

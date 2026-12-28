@@ -11,7 +11,7 @@ export type ReplyChannel = 'whatsapp' | 'email' | 'both';
 export interface InquiryWorkflow {
   assignedTo: mongoose.Types.ObjectId | null;
   replies: { body: string; channel: ReplyChannel; by: string; at: Date }[];
-  convertedTo: { user: mongoose.Types.ObjectId; draft: mongoose.Types.ObjectId; visaName: string; at: Date } | null;
+  convertedTo: { user: mongoose.Types.ObjectId; draft?: mongoose.Types.ObjectId; booking?: mongoose.Types.ObjectId; visaName: string; at: Date } | null;
 }
 
 export const inquiryWorkflowFields = {
@@ -21,7 +21,7 @@ export const inquiryWorkflowFields = {
     default: [],
   },
   convertedTo: {
-    type: new Schema({ user: { type: Schema.Types.ObjectId, ref: 'User' }, draft: { type: Schema.Types.ObjectId }, visaName: String, at: Date }, { _id: false }),
+    type: new Schema({ user: { type: Schema.Types.ObjectId, ref: 'User' }, draft: { type: Schema.Types.ObjectId }, booking: { type: Schema.Types.ObjectId }, visaName: String, at: Date }, { _id: false }),
     default: null,
   },
 };

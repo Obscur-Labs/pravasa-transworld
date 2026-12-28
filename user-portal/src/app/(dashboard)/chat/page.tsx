@@ -68,7 +68,7 @@ export default function ChatPage() {
             <div key={m._id} className={`${BUBBLE} ${mine ? 'self-end bg-brand-600 text-white' : m.by === 'auto' ? 'self-start border border-slate-200 bg-white' : 'self-start bg-slate-100'}`}>
               <span className={`flex flex-wrap items-center gap-x-2 text-[13px] ${mine ? 'text-white/85' : 'text-slate-500'}`}>
                 <b className={mine ? 'text-white' : 'text-slate-900'}>{NAMES[m.by]}</b>
-                {m.applicationRef && <Link href={`/applications/${m.application}`} className="font-mono text-xs underline underline-offset-2">{m.applicationRef}</Link>}
+                {m.applicationRef && <Link href={m.booking ? `/bookings/${m.booking}` : `/applications/${m.application}`} className="font-mono text-xs underline underline-offset-2">{m.applicationRef}</Link>}
                 <time dateTime={m.createdAt}>{chatTime(m.createdAt)}</time>
               </span>
               {m.fileName ? (

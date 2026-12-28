@@ -10,7 +10,9 @@ export type PaymentMethod = 'upi' | 'bank_transfer' | 'cash' | 'manual_override'
 export type PaymentStatus = 'pending' | 'awaiting_verification' | 'completed' | 'failed' | 'refunded' | 'cancelled';
 
 export interface IPayment extends Document {
-  application: mongoose.Types.ObjectId;
+  /** What it pays for: an application, or a booking (flight, hotel, insurance, tour). Always one of the two. */
+  application?: mongoose.Types.ObjectId;
+  booking?: mongoose.Types.ObjectId;
   user: mongoose.Types.ObjectId;
   /** Money returned to the customer is a completed payment with a minus amount, so sums stay right. */
   amount: number;
@@ -56,7 +58,8 @@ export interface IPayment extends Document {
 
 const PaymentSchema = new Schema<IPayment>(
   {
-    application: { type: Schema.Types.ObjectId, ref: 'Application', required: true },
+    application: { type: Schema.Types.ObjectId, ref: 'Application', required(this: { booking?: unknown }) { return !this.booking; } },
+    booking: { type: Schema.Types.ObjectId, ref: 'Booking' },
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     amount: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
@@ -103,6 +106,7 @@ const PaymentSchema = new Schema<IPayment>(
 
 PaymentSchema.index({ utr: 1 }, { unique: true, partialFilterExpression: { utr: { $exists: true } } });
 PaymentSchema.index({ application: 1, createdAt: -1 });
+PaymentSchema.index({ booking: 1, createdAt: -1 });
 PaymentSchema.index({ status: 1, submittedAt: 1 });
 PaymentSchema.index({ user: 1, status: 1 });
 

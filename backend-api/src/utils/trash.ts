@@ -7,6 +7,8 @@ import ContactLead from '../models/ContactLead';
 import ServiceInquiry from '../models/ServiceInquiry';
 import Application from '../models/Application';
 import User from '../models/User';
+import Booking from '../models/Booking';
+import Tour from '../models/Tour';
 import Trash, { TrashEntityType } from '../models/Trash';
 
 // Registry mapping each trashable entity type to its Mongoose model.
@@ -19,6 +21,8 @@ export const TRASH_MODELS: Record<TrashEntityType, Model<any>> = {
   serviceInquiry: ServiceInquiry,
   application: Application,
   user: User,
+  booking: Booking,
+  tour: Tour,
 };
 
 export const ENTITY_LABELS: Record<TrashEntityType, string> = {
@@ -30,6 +34,8 @@ export const ENTITY_LABELS: Record<TrashEntityType, string> = {
   serviceInquiry: 'Service Inquiry',
   application: 'Application',
   user: 'Customer',
+  booking: 'Travel booking',
+  tour: 'Tour',
 };
 
 function deriveLabels(entityType: TrashEntityType, data: any): { label: string; sublabel: string } {
@@ -49,6 +55,10 @@ function deriveLabels(entityType: TrashEntityType, data: any): { label: string; 
       return { label: data.referenceId || 'Application', sublabel: '' };
     case 'user':
       return { label: data.name || 'Customer', sublabel: data.email || '' };
+    case 'booking':
+      return { label: data.referenceId || 'Booking', sublabel: data.title || '' };
+    case 'tour':
+      return { label: data.name || 'Tour', sublabel: data.region || '' };
     default:
       return { label: 'Record', sublabel: '' };
   }

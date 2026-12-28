@@ -11,7 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
 import { getPaymentBook } from '@/lib/api';
 import { PAYMENT_METHOD_LABELS, formatCurrency, formatDate } from '@/lib/utils';
-import { STATUS_LABELS, type PaymentBookData } from '@/types';
+import { BOOKING_SERVICES, BOOKING_STAGES, paidFor } from '@/lib/bookings';
+import { STATUS_LABELS, type ApplicationStatus, type BookingStage, type PaymentBookData } from '@/types';
 
 const thisMonth = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 7);
 
@@ -34,9 +35,9 @@ export function PaymentBook({ view, version }: { view: 'due' | 'month'; version:
 
   const save = () => {
     const rows = [
-      ['Date', 'Application', 'Customer', 'Received', 'Returned', 'How', 'Reference', 'Note', 'Saved by', 'Cancelled'],
+      ['Date', 'Number', 'Customer', 'Received', 'Returned', 'How', 'Reference', 'Note', 'Saved by', 'Cancelled'],
       ...data!.rows.map((p) => [
-        formatDate(p.paidAt!), p.application?.referenceId || 'Deleted', p.user?.name || '', Math.max(0, p.amount), Math.max(0, -p.amount),
+        formatDate(p.paidAt!), paidFor(p)?.ref || 'Deleted', p.user?.name || '', Math.max(0, p.amount), Math.max(0, -p.amount),
         PAYMENT_METHOD_LABELS[p.method] || '', p.transactionId, p.adminNote, p.verifiedByName || '', p.status === 'cancelled' ? p.failureReason : '',
       ]),
     ];
@@ -74,14 +75,14 @@ export function PaymentBook({ view, version }: { view: 'due' | 'month'; version:
         {!data ? (
           <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
         ) : view === 'due' ? (
-          data.due.length === 0 ? <EmptyState icon={BadgeCheck} title="Everything is paid" description="Applications with money left to pay show here." /> : (
+          data.due.length === 0 ? <EmptyState icon={BadgeCheck} title="Everything is paid" description="Applications and bookings with money left to pay show here." /> : (
             <ul className="divide-y divide-border">
               {data.due.map((a) => (
                 <li key={a._id}>
-                  <Link href={`/applications/${a._id}#money`} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4 hover:bg-muted/50">
+                  <Link href={`/${a.service ? 'bookings' : 'applications'}/${a._id}#money`} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4 hover:bg-muted/50">
                     <span className="min-w-0">
                       <span className="block font-semibold text-foreground">{a.user?.name || 'Customer'} <span className="font-mono text-xs font-normal text-muted-foreground">{a.referenceId}</span></span>
-                      <span className="block text-xs text-muted-foreground">{a.country?.name}, {a.visaType?.name} &middot; {STATUS_LABELS[a.status]}, opened {formatDate(a.createdAt)}</span>
+                      <span className="block text-xs text-muted-foreground">{a.service ? `${BOOKING_SERVICES[a.service].label}, ${a.title}` : `${a.country?.name}, ${a.visaType?.name}`} &middot; {a.service ? BOOKING_STAGES[a.status as BookingStage].label : STATUS_LABELS[a.status as ApplicationStatus]}, opened {formatDate(a.createdAt)}</span>
                     </span>
                     <span className="text-right">
                       <span className="block font-bold tabular-nums text-foreground">{formatCurrency(a.due)}</span>
@@ -96,12 +97,13 @@ export function PaymentBook({ view, version }: { view: 'due' | 'month'; version:
           <ul className="divide-y divide-border">
             {data.rows.map((p) => {
               const off = p.status === 'cancelled';
+              const on = paidFor(p);
               return (
                 <li key={p._id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4">
                   <span className="min-w-0">
                     <span className="block font-semibold text-foreground">{p.user?.name || 'Customer'}{' '}
-                      {p.application
-                        ? <Link href={`/applications/${p.application._id}#money`} className="font-mono text-xs font-normal text-muted-foreground hover:underline">{p.application.referenceId}</Link>
+                      {on
+                        ? <Link href={`${on.href}#money`} className="font-mono text-xs font-normal text-muted-foreground hover:underline">{on.ref}</Link>
                         : <span className="text-xs font-normal text-muted-foreground">Deleted</span>}
                     </span>
                     <span className="block break-words text-xs text-muted-foreground">

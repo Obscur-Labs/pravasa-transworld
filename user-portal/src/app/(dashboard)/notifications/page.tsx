@@ -34,7 +34,8 @@ export default function NotificationsPage() {
   // straight there rather than leaving them to hunt for it.
   const handleOpen = (n: Notification) => {
     if (!n.read) handleMarkRead(n._id);
-    if (n.application) router.push(`/applications/${n.application}`);
+    if (n.booking) router.push(`/bookings/${n.booking}`);
+    else if (n.application) router.push(`/applications/${n.application}`);
   };
 
   const handleMarkAll = async () => {
@@ -63,7 +64,7 @@ export default function NotificationsPage() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Notifications</h1>
-          <p className="text-slate-500 text-sm mt-1">Stay updated on your application progress.</p>
+          <p className="text-slate-500 text-sm mt-1">News about your visas and bookings.</p>
         </div>
         <div className="flex items-center gap-2">
           {unreadCount > 0 && (
@@ -111,9 +112,9 @@ export default function NotificationsPage() {
                   <p className={`text-sm font-semibold ${n.read ? 'text-slate-700' : 'text-slate-900'}`}>{n.title}</p>
                   <p className="text-sm text-slate-500 mt-0.5">{n.message}</p>
                   <p className="text-xs text-slate-400 mt-1">{formatDateTimeIST(n.createdAt)}</p>
-                  {n.application && (
+                  {(n.application || n.booking) && (
                     <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-brand-600 mt-1.5">
-                      Open application <ChevronRight className="w-3 h-3" />
+                      Open {n.booking ? 'booking' : 'application'} <ChevronRight className="w-3 h-3" />
                     </span>
                   )}
                 </div>

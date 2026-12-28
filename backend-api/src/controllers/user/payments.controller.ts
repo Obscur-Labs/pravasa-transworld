@@ -1,12 +1,11 @@
 import { Response } from 'express';
 import { AuthRequest } from '../../middleware/auth.middleware';
 import Payment from '../../models/Payment';
-import Application from '../../models/Application';
 import PromoCode from '../../models/PromoCode';
 import { generateReceiptPDF } from '../../services/pdf.service';
 import { deleteFromCloudinary, uploadToCloudinary } from '../../services/cloudinary.service';
 import {
-  METHOD_LABELS, availableMethods, buildUpiLink, isValidReference, moneyOf,
+  METHOD_LABELS, availableMethods, buildUpiLink, isValidReference, findPayable, isBooking, moneyOf, refTo, wordFor,
   loadPaymentConfig, normalizeReference, notifyAdmins, notifyUser, renderPaymentTerms, rupees, type PaymentMethodChoice,
 } from '../../services/payment.service';
 import { alertAdminsOfPayment } from '../../services/paymentAlerts.service';
@@ -19,6 +18,7 @@ export const getUserPayments = async (req: AuthRequest, res: Response): Promise<
       path: 'application',
       populate: [{ path: 'visaType', select: 'name' }, { path: 'country', select: 'name flag' }],
     })
+    .populate('booking', 'referenceId service title')
     .sort({ createdAt: -1 });
   sendSuccess(res, payments);
 };
@@ -29,19 +29,18 @@ export const downloadReceipt = async (req: AuthRequest, res: Response): Promise<
       path: 'application',
       populate: [{ path: 'visaType', select: 'name visaCategory' }, { path: 'country', select: 'name flag' }],
     })
+    .populate('booking')
     .populate('user', 'name email accountType gstNumber')
     .populate('promoCode', 'code');
 
   if (!payment) { sendError(res, 'Payment not found', 404); return; }
-
-  const app = payment.application as any;
 
   try {
     const receiptData = await buildReceiptData(payment);
     const pdfBuffer = await generateReceiptPDF(receiptData);
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="receipt-${app.referenceId}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="receipt-${receiptData.appRef}.pdf"`);
     res.end(pdfBuffer);
   } catch (err) {
     console.error('[receipt] Failed to generate user receipt PDF:', err);
@@ -59,11 +58,11 @@ const MIN_PART = 500;
  * The method itself is chosen at submit, so switching tabs needs no round trip.
  */
 export const startPayment = async (req: AuthRequest, res: Response): Promise<void> => {
-  const application = await Application.findOne({ _id: req.params.id, user: req.user!._id });
-  if (!application) { sendError(res, 'Application not found', 404); return; }
+  const application = await findPayable(req.params.kind, { _id: req.params.id, user: req.user!._id });
+  if (!application) { sendError(res, 'Not found', 404); return; }
   const money = await moneyOf(application);
   if (!(money.due > 0)) { sendError(res, 'Nothing is left to pay'); return; }
-  if (await Payment.exists({ application: application._id, status: 'awaiting_verification' })) {
+  if (await Payment.exists({ ...refTo(application), status: 'awaiting_verification' })) {
     sendError(res, 'Your payment has already been submitted and is being verified.', 409); return;
   }
 
@@ -78,8 +77,8 @@ export const startPayment = async (req: AuthRequest, res: Response): Promise<voi
   let discountApplied = 0;
 
   const promoCode = req.body?.promoCode;
-  // One promo code per application, on the whole price.
-  if (promoCode && !money.promo && req.user!.promoApplicable !== false) {
+  // One promo code per application, on the whole price. Bookings have a price made for them.
+  if (promoCode && !isBooking(application) && !money.promo && req.user!.promoApplicable !== false) {
     const now = new Date();
     const promo = await PromoCode.findOne({
       code: String(promoCode).toUpperCase(),
@@ -108,7 +107,7 @@ export const startPayment = async (req: AuthRequest, res: Response): Promise<voi
   }
 
   const payment = await Payment.findOneAndUpdate(
-    { application: application._id, user: req.user!._id, status: 'pending' },
+    { ...refTo(application), user: req.user!._id, status: 'pending' },
     {
       $set: {
         amount, currency: 'INR', discountApplied,
@@ -122,6 +121,7 @@ export const startPayment = async (req: AuthRequest, res: Response): Promise<voi
   sendSuccess(res, {
     paymentId: payment._id,
     referenceId: application.referenceId,
+    word: wordFor(application),
     amount,
     originalAmount: money.due,
     left,
@@ -140,7 +140,7 @@ export const startPayment = async (req: AuthRequest, res: Response): Promise<voi
       ifsc: config.ifsc,
       branch: config.branch,
     } : null,
-    terms: renderPaymentTerms(config),
+    terms: renderPaymentTerms(config, isBooking(application)),
     verificationHours: config.verificationHours,
   });
 };
@@ -171,12 +171,14 @@ export const submitPayment = async (req: AuthRequest, res: Response): Promise<vo
     return;
   }
 
-  const application = await Application.findOne({ _id: req.params.id, user: req.user!._id });
-  if (!application) { sendError(res, 'Application not found', 404); return; }
+  const application = await findPayable(req.params.kind, { _id: req.params.id, user: req.user!._id });
+  if (!application) { sendError(res, 'Not found', 404); return; }
+
+  if (isBooking(application) && !((await moneyOf(application)).due > 0)) { sendError(res, 'The price has changed. Please load the page again.', 409); return; }
 
   const config = await loadPaymentConfig();
   if (!availableMethods(config).includes(method)) { sendError(res, 'This payment method is not available'); return; }
-  const terms = renderPaymentTerms(config);
+  const terms = renderPaymentTerms(config, isBooking(application));
   const accepted = parseTerms(req.body?.acceptedTerms);
   if (terms.some((t) => !accepted.includes(t))) { sendError(res, 'Please tick all the confirmations before submitting'); return; }
 
@@ -192,7 +194,7 @@ export const submitPayment = async (req: AuthRequest, res: Response): Promise<vo
 
   const submittedAt = new Date();
   const payment = await Payment.findOneAndUpdate(
-    { _id: paymentId, application: application._id, user: req.user!._id, status: 'pending' },
+    { _id: paymentId, ...refTo(application), user: req.user!._id, status: 'pending' },
     {
       $set: {
         status: 'awaiting_verification', method, gateway: method, utr, acceptedTerms: terms, submittedAt,
@@ -214,13 +216,13 @@ export const submitPayment = async (req: AuthRequest, res: Response): Promise<vo
     title: `${via} Payment to Verify`,
     message: `${req.user!.name} submitted a ${via.toLowerCase()} payment of ${amount} for ${application.referenceId} (UTR ${utr})${proof ? ' with a screenshot' : ''}. Match it against the bank statement.`,
     type: 'payment_submitted',
-    application: application._id,
+    ...refTo(application),
   });
   await notifyUser(req.user!._id, {
     title: 'Payment Submitted',
     message: `We received your payment details for ${application.referenceId}. We will verify them within ${config.verificationHours} hours.`,
     type: 'status_update',
-    application: application._id,
+    ...refTo(application),
   });
 
   // Emails go out in the background so the customer isn't kept waiting on them.

@@ -13,6 +13,8 @@ export const ADMIN_MODULES = [
   { key: 'applications', label: 'Applications' },
   { key: 'payments', label: 'Payments' },
   { key: 'chat', label: 'Chat' },
+  { key: 'bookings', label: 'Travel Bookings' },
+  { key: 'tours', label: 'Tours' },
   { key: 'countries', label: 'Countries & Visas' },
   { key: 'customers', label: 'Customers' },
   { key: 'promoCodes', label: 'Promo Codes' },

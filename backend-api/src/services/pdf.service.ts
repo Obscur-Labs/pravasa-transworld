@@ -44,6 +44,8 @@ export interface ReceiptData {
   paidBefore?: number;
   returnedBefore?: number;
   left?: number;
+  /** Set for a flight, hotel, insurance or tour: one line in place of the visa fees. */
+  booking?: { label: string; title: string; dates: string; cost: number; fee: number };
   accountType: 'individual' | 'corporate';
   clientGstin?: string;
   passportNumber?: string;
@@ -102,7 +104,8 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   const receiptNo = data.receiptNumber || `VF-RCP-${String(data.payment._id).slice(-8).toUpperCase()}`;
   const refund = data.payment.amount < 0;
   const { staffDiscount = 0, paidBefore = 0, returnedBefore = 0, left = 0 } = data;
-  const invoice = isCorporate && !refund && left <= 0;
+  // Without its GST parts a booking price is no tax invoice.
+  const invoice = isCorporate && !refund && left <= 0 && (!data.booking || data.gstAmount > 0);
   const paidDate = data.payment.paidAt ? new Date(data.payment.paidAt) : new Date();
 
   // ── Header: logo + company block ──────────────────────────────────────────
@@ -156,8 +159,8 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
     doc.font('Helvetica-Bold').text('GSTIN :', MARGIN, doc.y, { continued: true, width: leftW });
     doc.font('Helvetica').text(` ${data.clientGstin}`);
   }
-  doc.font('Helvetica-Bold').text('Country :', MARGIN, doc.y, { continued: true, width: leftW });
-  doc.font('Helvetica').text(` ${data.country}`);
+  doc.font('Helvetica-Bold').text(data.booking ? 'Booking :' : 'Country :', MARGIN, doc.y, { continued: true, width: leftW });
+  doc.font('Helvetica').text(` ${data.booking?.label || data.country}`);
 
   const rightX = MARGIN + leftW + 20;
   const rightW = PAGE_RIGHT - rightX;
@@ -177,12 +180,14 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   // ── Line items table ─────────────────────────────────────────────────────
   const tableTop = doc.y;
   const headerH = 20;
-  drawTableHeader(doc, tableTop, headerH);
+  const heads: [string, string, string] | undefined = data.booking ? ['Cost', '', 'Serv. Chrgs'] : undefined;
+  drawTableHeader(doc, tableTop, headerH, heads);
   let y = tableTop + headerH;
 
   const items: { qty: number; label: string; base: number; vfs: number; fee: number }[] = [];
-  if (data.adults > 0) items.push({ qty: data.adults, label: 'Adult', base: data.adultBase, vfs: data.adultVfs, fee: data.adultFee });
-  if (data.children > 0) items.push({ qty: data.children, label: 'Child', base: data.childBase, vfs: data.childVfs, fee: data.childFee });
+  if (data.booking) items.push({ qty: 1, label: data.booking.label, base: data.booking.cost, vfs: 0, fee: data.booking.fee });
+  else if (data.adults > 0) items.push({ qty: data.adults, label: 'Adult', base: data.adultBase, vfs: data.adultVfs, fee: data.adultFee });
+  if (!data.booking && data.children > 0) items.push({ qty: data.children, label: 'Child', base: data.childBase, vfs: data.childVfs, fee: data.childFee });
 
   let sr = 1;
   let visaFeesTotal = 0;
@@ -190,7 +195,13 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   let servChargesTotal = 0;
 
   for (const item of items) {
-    const descLines = [
+    const descLines = (data.booking ? [
+      `Guest : ${data.userName}`,
+      `File No. : ${data.appRef}`,
+      `${data.booking.label} : ${data.booking.title}`,
+      data.booking.dates && `Dates : ${data.booking.dates}`,
+      `SAC Code : ${company.sacCode || '998555'}`,
+    ] : [
       `Guest : ${data.userName}${item.qty > 1 ? ` (x${item.qty} ${item.label}${item.qty > 1 ? 's' : ''})` : ` (${item.label})`}`,
       `File No. : ${data.appRef}`,
       data.passportNumber && `Passport # : ${data.passportNumber}`,
@@ -198,7 +209,7 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
       `Visa Type : ${(data.visaCategory || data.visaType).toUpperCase()}`,
       data.visaNumber && `Visa No. : ${data.visaNumber}`,
       `SAC Code : ${company.sacCode || '998555'}`,
-    ].filter(Boolean) as string[];
+    ]).filter(Boolean) as string[];
 
     const rowVisaFees = item.base * item.qty;
     const rowVfsFees = item.vfs * item.qty;
@@ -212,7 +223,7 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
     const descHeight = descLines.reduce((h, line) => h + doc.heightOfString(line, { width: COLS.desc.w - 10 }) + 2, 0) + 8;
     const rowHeight = Math.max(descHeight, 18);
 
-    if (y + rowHeight > 780) { doc.addPage(); y = MARGIN; drawTableHeader(doc, y, headerH); y += headerH; }
+    if (y + rowHeight > 780) { doc.addPage(); y = MARGIN; drawTableHeader(doc, y, headerH, heads); y += headerH; }
 
     doc.font('Helvetica').fontSize(8).fillColor('#061E27');
     doc.text(String(sr), COLS.sr.x, y + 4, { width: COLS.sr.w, align: 'center' });
@@ -224,7 +235,7 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
     });
 
     doc.font('Helvetica').fontSize(8).text(inr(rowVisaFees), COLS.visaFees.x, y + 4, { width: COLS.visaFees.w - 6, align: 'right' });
-    doc.text(inr(rowVfsFees), COLS.vfsFees.x, y + 4, { width: COLS.vfsFees.w - 6, align: 'right' });
+    if (!data.booking) doc.text(inr(rowVfsFees), COLS.vfsFees.x, y + 4, { width: COLS.vfsFees.w - 6, align: 'right' });
     doc.text(inr(rowServCharges), COLS.servCharges.x, y + 4, { width: COLS.servCharges.w - 6, align: 'right' });
     doc.font('Helvetica-Bold').text(inr(rowAmount), COLS.amount.x, y + 4, { width: COLS.amount.w - 6, align: 'right' });
 
@@ -251,7 +262,7 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
 
   if (data.gstAmount > 0) {
     // Current pricing: 18% GST is charged on the service fee only (visa + VFS are untaxed).
-    totalRow(`GST @ ${(GST_RATE * 100).toFixed(2)}% (on service charges)`, `+${inr(data.gstAmount)}`);
+    totalRow(data.booking ? 'GST' : `GST @ ${(GST_RATE * 100).toFixed(2)}% (on service charges)`, `+${inr(data.gstAmount)}`);
   }
 
   if (discount > 0) {
@@ -282,8 +293,8 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   doc.rect(MARGIN, y, PAGE_RIGHT - MARGIN, 22).fill('#e0f2fe');
   doc.fillColor('#061E27').font('Helvetica-Bold').fontSize(9)
     .text(amountInWordsINR(Math.abs(netTotal)), MARGIN + 8, y + 6, { width: 320 });
-  doc.fontSize(10).text(refund ? 'Returned Now (INR)' : inParts ? 'Received Now (INR)' : 'Net Total (INR)', COLS.desc.x, y + 6, { width: COLS.servCharges.x + COLS.servCharges.w - COLS.desc.x, align: 'right' });
-  doc.text(inr(Math.abs(netTotal)), COLS.amount.x, y + 6, { width: COLS.amount.w - 6, align: 'right' });
+  doc.fontSize(10).text(refund ? 'Returned Now (INR)' : inParts ? 'Received Now (INR)' : 'Net Total (INR)', COLS.desc.x, y + 6, { width: COLS.amount.x - COLS.desc.x - 40, align: 'right' });
+  doc.text(inr(Math.abs(netTotal)), COLS.amount.x - 36, y + 6, { width: COLS.amount.w + 30, align: 'right' });
   y += 22;
   if (left > 0 && !refund) { y += 6; totalRow('Left To Pay', inr(left), true); }
 
@@ -294,14 +305,14 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   if (company.email) doc.text(`For queries, contact ${company.email}`, MARGIN, doc.y, { width: PAGE_RIGHT - MARGIN, align: 'center' });
 }
 
-function drawTableHeader(doc: PDFKit.PDFDocument, y: number, height: number) {
+function drawTableHeader(doc: PDFKit.PDFDocument, y: number, height: number, [first, second, third]: [string, string, string] = ['Visa Fees', 'VFS Fees', 'Serv. Chrgs']) {
   doc.rect(MARGIN, y, PAGE_RIGHT - MARGIN, height).fill('#e2e8f0');
   doc.fillColor('#061E27').font('Helvetica-Bold').fontSize(8);
   doc.text('Sr.', COLS.sr.x, y + 6, { width: COLS.sr.w, align: 'center' });
   doc.text('Narration / Description', COLS.desc.x + 4, y + 6, { width: COLS.desc.w - 6 });
-  doc.text('Visa Fees', COLS.visaFees.x, y + 6, { width: COLS.visaFees.w - 6, align: 'right' });
-  doc.text('VFS Fees', COLS.vfsFees.x, y + 6, { width: COLS.vfsFees.w - 6, align: 'right' });
-  doc.text('Serv. Chrgs', COLS.servCharges.x, y + 6, { width: COLS.servCharges.w - 6, align: 'right' });
+  doc.text(first, COLS.visaFees.x, y + 6, { width: COLS.visaFees.w - 6, align: 'right' });
+  doc.text(second, COLS.vfsFees.x, y + 6, { width: COLS.vfsFees.w - 6, align: 'right' });
+  doc.text(third, COLS.servCharges.x, y + 6, { width: COLS.servCharges.w - 6, align: 'right' });
   doc.text('Amount (INR)', COLS.amount.x, y + 6, { width: COLS.amount.w - 6, align: 'right' });
   drawColumnDividers(doc, y, height);
   doc.moveTo(MARGIN, y).lineTo(PAGE_RIGHT, y).lineWidth(1).strokeColor('#061E27').stroke();

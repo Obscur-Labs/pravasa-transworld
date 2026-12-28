@@ -26,6 +26,7 @@ export const getPendingPayments = async (req: AdminRequest, res: Response): Prom
   const [payments, config, ...counts] = await Promise.all([
     Payment.find(TABS[tab]())
       .populate({ path: 'application', select: 'referenceId status visaType country adults children', populate: [{ path: 'visaType', select: 'name' }, { path: 'country', select: 'name flag' }] })
+      .populate('booking', 'referenceId status service title')
       .populate('user', 'name email phone')
       .populate('promoCode', 'code')
       .sort(tab === 'pending' || tab === 'mismatch' ? { submittedAt: 1 } : { updatedAt: -1 })

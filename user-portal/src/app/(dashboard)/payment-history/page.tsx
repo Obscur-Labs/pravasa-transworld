@@ -5,7 +5,9 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
 import { getUserPayments, downloadReceipt } from '@/lib/api';
+import { BOOKING_NAMES } from '@/lib/bookings';
 import { formatDate, formatCurrency } from '@/lib/utils';
+import type { BookingService } from '@/types';
 
 interface Payment {
   _id: string;
@@ -17,12 +19,12 @@ interface Payment {
   markedByAdmin: boolean;
   paidAt: string;
   createdAt: string;
-  application: {
-    referenceId: string;
-    visaType: { name: string };
-    country: { name: string; flag: string };
-  };
+  application?: { referenceId: string; visaType: { name: string }; country: { name: string; flag: string } } | null;
+  /** Set when it paid for a flight, hotel, insurance or tour. */
+  booking?: { referenceId: string; title: string; service: BookingService } | null;
 }
+
+const refOf = (p: Payment) => (p.booking || p.application)?.referenceId || '';
 
 const methodLabel = (m: string) => {
   if (m === 'cash') return 'Cash';
@@ -120,7 +122,7 @@ export default function PaymentHistoryPage() {
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div className="hidden sm:grid grid-cols-6 gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200">
-            {['Visa / Destination', 'Application No.', 'Method', 'Date', 'Amount', ''].map((h) => (
+            {['Paid for', 'Number', 'Method', 'Date', 'Amount', ''].map((h) => (
               <p key={h} className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{h}</p>
             ))}
           </div>
@@ -128,17 +130,13 @@ export default function PaymentHistoryPage() {
             {payments.map((p) => (
               <div key={p._id} className="grid grid-cols-1 sm:grid-cols-6 gap-2 sm:gap-4 px-5 py-4 items-center">
                 <div className="sm:col-span-1 flex items-center gap-2">
-                  <img
-                    src={`https://flagcdn.com/w20/${p.application?.country?.flag}.png`}
-                    alt=""
-                    className="w-5 h-3 object-cover rounded"
-                  />
+                  {!p.booking && <img src={`https://flagcdn.com/w20/${p.application?.country?.flag}.png`} alt="" className="w-5 h-3 object-cover rounded" />}
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 truncate">{p.application?.visaType?.name}</p>
-                    <p className="text-xs text-slate-400">{p.application?.country?.name}</p>
+                    <p className="text-sm font-semibold text-slate-900 truncate">{p.booking?.title || p.application?.visaType?.name}</p>
+                    <p className="text-xs text-slate-400">{p.booking ? BOOKING_NAMES[p.booking.service] : p.application?.country?.name}</p>
                   </div>
                 </div>
-                <p className="font-mono text-xs text-slate-500 truncate">{p.application?.referenceId}</p>
+                <p className="font-mono text-xs text-slate-500 truncate">{refOf(p)}</p>
                 <div>
                   <Badge variant={p.method === 'cash' ? 'warning' : 'info'} className="text-xs">
                     {methodLabel(p.method)}
@@ -147,7 +145,7 @@ export default function PaymentHistoryPage() {
                 <p className="text-sm text-slate-500">{formatDate(p.paidAt || p.createdAt)}</p>
                 <p className="text-sm font-bold text-slate-900">{p.amount < 0 ? `Returned ${formatCurrency(-p.amount)}` : formatCurrency(p.amount)}</p>
                 <button
-                  onClick={() => handleDownloadReceipt(p._id, p.application?.referenceId)}
+                  onClick={() => handleDownloadReceipt(p._id, refOf(p))}
                   disabled={downloading === p._id}
                   className="flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:text-brand-800 transition-colors disabled:opacity-50"
                 >

@@ -175,6 +175,7 @@ export const downloadApplicationDocumentsZip = (id: string) =>
   api.get(`/admin/applications/${id}/documents/zip`, { responseType: 'blob' });
 export const downloadApplicationReceipt = (id: string, payment: string) =>
   api.get(`/admin/applications/${id}/receipt`, { params: { payment }, responseType: 'blob' });
+export const downloadBookingReceipt = (id: string, payment: string) => api.get(`/admin/bookings/${id}/receipt`, { params: { payment }, responseType: 'blob' });
 export const sendFilledForm = (id: string, formData: FormData) =>
   api.post(`/admin/applications/${id}/filled-form`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
@@ -183,10 +184,12 @@ export const uploadVisaFile = (id: string, formData: FormData) =>
   api.post(`/admin/applications/${id}/visa-file`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
-export const recordMoney = (id: string, data: { kind: 'in' | 'back'; amount: number; method: string; reference: string; note: string; version: number }) =>
-  api.post(`/admin/applications/${id}/money`, data);
-export const setDiscount = (id: string, data: { discount: number; note: string; version: number }) =>
-  api.put(`/admin/applications/${id}/discount`, data);
+/** Money works the same on an application and on a travel booking. */
+export type MoneyKind = 'applications' | 'bookings';
+export const recordMoney = (kind: MoneyKind, id: string, data: { kind: 'in' | 'back'; amount: number; method: string; reference: string; note: string; version: number }) =>
+  api.post(`/admin/${kind}/${id}/money`, data);
+export const setDiscount = (kind: MoneyKind, id: string, data: { discount: number; note: string; version: number }) =>
+  api.put(`/admin/${kind}/${id}/discount`, data);
 export const requestCourier = (id: string, data: { requested: boolean; instructions?: string; address?: string }) =>
   api.put(`/admin/applications/${id}/courier`, data);
 export const markCourierReceived = (id: string) =>
@@ -209,6 +212,34 @@ export const generateAiContent = (data: { purpose: string; context: Record<strin
   api.post('/admin/ai/generate', data);
 
 // Payments
+
+// Flights, hotels, insurance and tours that customers asked for
+export const getBookings = () => api.get('/admin/bookings');
+export const getBooking = (id: string) => api.get(`/admin/bookings/${id}`);
+export const createBooking = (data: object) => api.post('/admin/bookings', data);
+export const getBookingAssignees = () => api.get('/admin/bookings/assignees');
+export const sendBookingOffer = (id: string, data: FormData) => api.post(`/admin/bookings/${id}/offer`, data, { headers: { 'Content-Type': 'multipart/form-data' } });
+export const sendBookingFiles = (id: string, data: FormData) => api.post(`/admin/bookings/${id}/files`, data, { headers: { 'Content-Type': 'multipart/form-data' } });
+export const getBookingFile = (id: string, file: string) => api.get(`/admin/bookings/${id}/files/${file}`);
+export const removeBookingFile = (id: string, file: string) => api.delete(`/admin/bookings/${id}/files/${file}`);
+export const assignBooking = (id: string, assignee: string) => api.put(`/admin/bookings/${id}/assign`, { assignee });
+export const closeBooking = (id: string, data: { reason?: string; reopen?: boolean }) => api.put(`/admin/bookings/${id}/close`, data);
+export const deleteBooking = (id: string) => api.delete(`/admin/bookings/${id}`);
+export const bookingFromInquiry = (id: string, email: string) => api.post(`/admin/inquiries/inquiry/${id}/booking`, { email });
+
+// Ready tours
+export const getTours = () => api.get('/admin/tours');
+export const saveTour = (id: string | null, data: object) => (id ? api.put(`/admin/tours/${id}`, data) : api.post('/admin/tours', data));
+export const showTour = (id: string, live: boolean) => api.patch(`/admin/tours/${id}/live`, { live });
+export const uploadTourPhoto = (id: string, photo: File) => {
+  const data = new FormData();
+  data.append('photo', photo);
+  return api.post(`/admin/tours/${id}/photo`, data, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+export const deleteTour = (id: string) => api.delete(`/admin/tours/${id}`);
+export const getTourRules = () => api.get('/admin/tour-rules');
+export const saveTourRules = (data: object) => api.put('/admin/tour-rules', data);
+
 export const getPaymentBook = (month: string) => api.get('/admin/payments', { params: { month } });
 export const cancelPayment = (id: string, reason: string) => api.put(`/admin/payments/${id}/cancel`, { reason });
 export const getPendingPayments = (tab = 'pending') => api.get('/admin/payments/pending', { params: { tab } });

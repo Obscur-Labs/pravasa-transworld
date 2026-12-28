@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AtSign, Bell, CheckCheck, Clock, CreditCard, FileText, Layers, Loader2, MessageSquare, RefreshCw, Settings2, Trash2, Truck, X,
-  type LucideIcon,
-} from 'lucide-react';
+  type LucideIcon, PlaneTakeoff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -22,6 +21,8 @@ import type { AdminNotification } from '@/types';
 const TYPE_STYLE: Record<string, { icon: LucideIcon; tone: string }> = {
   new_application: { icon: FileText, tone: 'bg-primary/10 text-primary' },
   new_lead: { icon: MessageSquare, tone: 'bg-info/10 text-info' },
+  new_booking: { icon: PlaneTakeoff, tone: 'bg-primary/10 text-primary' },
+  booking_answer: { icon: PlaneTakeoff, tone: 'bg-warning/10 text-warning' },
   payment_received: { icon: CreditCard, tone: 'bg-success/10 text-success' },
   payment_submitted: { icon: CreditCard, tone: 'bg-warning/10 text-warning' },
   payment_reminder: { icon: Clock, tone: 'bg-warning/10 text-warning' },
@@ -44,16 +45,20 @@ const CATEGORY_LABELS: Record<string, { label: string; hint: string }> = {
   applications: { label: 'Applications', hint: 'New applications, status changes, courier updates' },
   payments: { label: 'Payments', hint: 'Payments submitted, verified, reminders' },
   inquiries: { label: 'Inquiries', hint: 'Contact messages and service requests' },
+  bookings: { label: 'Travel bookings', hint: 'New requests, prices accepted or to change' },
   chat: { label: 'Chat', hint: 'Customers writing in the chat' },
   general: { label: 'Other', hint: 'Extra documents uploaded, broken family links' },
 };
 
-/** Notifications about the same application sit together, newest group first. */
+const pageOf = (n: AdminNotification) => (n.booking ? `/bookings/${n.booking}` : n.application ? `/applications/${n.application}` : null);
+
+/** Notifications about the same application or booking sit together, newest group first. */
 function groupByApplication(items: AdminNotification[]) {
-  const groups = new Map<string, { label: string; application: string | null; items: AdminNotification[] }>();
+  const groups = new Map<string, { label: string; href: string | null; items: AdminNotification[] }>();
   for (const n of items) {
-    const key = n.application || 'none';
-    const g = groups.get(key) ?? { label: n.applicationRef || (n.application ? 'Application' : 'Other'), application: n.application, items: [] };
+    const href = pageOf(n);
+    const key = href || 'none';
+    const g = groups.get(key) ?? { label: n.applicationRef || (href ? 'Application' : 'Other'), href, items: [] };
     g.items.push(n);
     groups.set(key, g);
   }
@@ -174,12 +179,12 @@ export default function AdminNotificationsPage() {
       ) : (
         <div className="space-y-6">
           {(byApplication ? groupByApplication(pageItems) : groupByDay(pageItems)).map((group) => (
-            <section key={group.label + ('application' in group ? String(group.application) : '')}>
+            <section key={group.label + ('href' in group ? String(group.href) : '')}>
               <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-2">
                 <span className={byApplication ? 'font-mono normal-case' : ''}>{group.label}</span>
                 {byApplication && <span className="normal-case font-normal">{group.items.length} update{group.items.length === 1 ? '' : 's'}</span>}
-                {byApplication && 'application' in group && typeof group.application === 'string' ? (
-                  <Link href={`/applications/${group.application}`} className="ml-auto normal-case font-medium text-primary hover:underline">Open</Link>
+                {byApplication && 'href' in group && typeof group.href === 'string' ? (
+                  <Link href={group.href} className="ml-auto normal-case font-medium text-primary hover:underline">Open</Link>
                 ) : null}
               </h2>
               <div className="bg-card rounded-2xl border border-border overflow-hidden divide-y divide-border">
@@ -203,13 +208,13 @@ export default function AdminNotificationsPage() {
                         <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
                           <span title={formatDateTimeIST(n.createdAt)}>{timeAgo(n.createdAt)}</span>
                           {n.type === 'chat_message' && <Link href="/chat" onClick={(e) => e.stopPropagation()} className="font-medium text-primary hover:underline">Open chat</Link>}
-                          {n.application && (
+                          {pageOf(n) && (
                             <Link
-                              href={`/applications/${n.application}`}
+                              href={pageOf(n)!}
                               onClick={(e) => e.stopPropagation()}
                               className="font-medium text-primary hover:underline"
                             >
-                              Open application
+                              Open {n.booking ? 'booking' : 'application'}
                             </Link>
                           )}
                         </div>

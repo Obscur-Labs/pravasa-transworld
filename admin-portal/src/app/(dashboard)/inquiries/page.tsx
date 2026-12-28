@@ -1,13 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import {
   Mail, Phone, MapPin, Trash2, Eye, MessageSquare, Search, Plane, Hotel, Bus, ShieldCheck, Banknote, MessageCircle, Briefcase,
-  Reply, FilePlus2, CheckCircle2,
+  Reply, FilePlus2, Palmtree, CheckCircle2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ReplyDrawer, type ReplyTarget } from '@/components/inquiries/reply-drawer';
 import { TemplatesDialog } from '@/components/inquiries/templates-dialog';
+import { BookDialog } from '@/components/bookings/book-dialog';
 import { ConvertDialog, type ConvertTarget } from '@/components/inquiries/convert-dialog';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Input } from '@/components/ui/input';
@@ -24,6 +26,8 @@ import {
 } from '@/lib/api';
 import { formatDateTimeIST } from '@/lib/utils';
 import type { ContactLead, InquiryReply, InquiryService, InquiryStatus, ReplyTemplate, ServiceInquiry } from '@/types';
+import { BOOKING_SERVICES } from '@/lib/bookings';
+import { usePermissions } from '@/lib/usePermissions';
 import { useBadgesStore } from '@/store/badges.store';
 
 type Tab = 'contact' | InquiryService;
@@ -35,6 +39,7 @@ const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
   { key: 'transport', label: 'Transport', icon: Bus },
   { key: 'insurance', label: 'Insurance', icon: ShieldCheck },
   { key: 'forex', label: 'Forex', icon: Banknote },
+  { key: 'tour', label: 'Tours', icon: Palmtree },
   { key: 'b2b_agent', label: 'B2B agents', icon: Briefcase },
 ];
 
@@ -61,7 +66,7 @@ interface Item {
   status: InquiryStatus;
   assignedTo: string | null;
   replies: InquiryReply[];
-  convertedTo: { visaName: string; at: string } | null;
+  convertedTo: { visaName: string; at: string; booking?: string } | null;
   createdAt: string;
 }
 
@@ -94,7 +99,9 @@ export default function InquiriesPage() {
   const [team, setTeam] = useState<{ _id: string; name: string }[]>([]);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [convertFor, setConvertFor] = useState<ConvertTarget | null>(null);
+  const [bookFor, setBookFor] = useState<ConvertTarget | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const { can } = usePermissions();
 
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get(TAB_PARAM);
@@ -329,13 +336,21 @@ export default function InquiriesPage() {
                   )}
                   {item.convertedTo && (
                     <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                      <CheckCircle2 className="w-3.5 h-3.5" />Application started: {item.convertedTo.visaName}
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {item.convertedTo.booking
+                        ? <Link href={`/bookings/${item.convertedTo.booking}`} className="hover:underline">Booking started: {item.convertedTo.visaName}</Link>
+                        : `Application started: ${item.convertedTo.visaName}`}
                     </p>
                   )}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Button size="sm" variant="outline" onClick={() => openReply(item)}>
                       <Reply className="w-3.5 h-3.5 mr-1.5" />Reply
                     </Button>
+                    {!item.convertedTo && item.tab in BOOKING_SERVICES && can('bookings', 'manage') && (
+                      <Button size="sm" onClick={() => setBookFor({ kind: 'inquiry', id: item._id, name: item.name, email: item.email })}>
+                        <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Start a booking
+                      </Button>
+                    )}
                     {!item.convertedTo && (
                       <Button size="sm" variant="ghost" onClick={() => setConvertFor({ kind: kindOf(item), id: item._id, name: item.name, email: item.email })}>
                         <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Convert to application
@@ -397,6 +412,12 @@ export default function InquiriesPage() {
         onConverted={(doc) => convertFor && patch(convertFor.id, {
           status: doc.status as InquiryStatus, read: true, convertedTo: { visaName: doc.convertedTo.visaName, at: new Date().toISOString() },
         })}
+      />
+
+      <BookDialog
+        target={bookFor}
+        onClose={() => setBookFor(null)}
+        onDone={(doc) => bookFor && patch(bookFor.id, { status: 'converted', read: true, email: doc.email, convertedTo: doc.convertedTo || null })}
       />
 
       <ConfirmDialog
