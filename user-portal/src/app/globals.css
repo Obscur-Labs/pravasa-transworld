@@ -5,69 +5,78 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 198 70% 12%;
+    --foreground: 240 8% 5%;
     --card: 0 0% 100%;
-    --card-foreground: 198 70% 12%;
+    --card-foreground: 240 8% 5%;
     --popover: 0 0% 100%;
-    --popover-foreground: 198 70% 12%;
-    --primary: 198 69% 14%;
+    --popover-foreground: 240 8% 5%;
+    --primary: 231 100% 57%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 198 45% 96%;
-    --secondary-foreground: 198 70% 14%;
-    --muted: 198 30% 96%;
-    --muted-foreground: 198 14% 45%;
-    --accent: 35 49% 95%;
-    --accent-foreground: 35 49% 30%;
-    --destructive: 0 84% 60%;
+    --secondary: 240 11% 96%;
+    --secondary-foreground: 240 8% 5%;
+    --muted: 240 11% 96%;
+    --muted-foreground: 229 6% 38%;
+    --accent: 229 100% 97%;
+    --accent-foreground: 240 8% 5%;
+    --destructive: 4 76% 40%;
     --destructive-foreground: 0 0% 100%;
-    --border: 198 25% 90%;
-    --input: 198 25% 90%;
-    --ring: 35 49% 42%;
-    --radius: 0.5rem;
-
-    /* Raw brand values, straight off the logo, for gradients and canvas work
-       that cannot go through a Tailwind class. */
-    --brand-navy: #0B2E3D;
-    --brand-gold: #9F7437;
+    --border: 240 11% 91%;
+    --input: 240 8% 75%;
+    --ring: 231 100% 57%;
+    --radius: 10px;
   }
 }
 
 @layer base {
   * { @apply border-border; }
-  body { @apply bg-background text-foreground; }
+  body { @apply bg-background text-foreground font-medium; }
+  h1, h2, h3 { letter-spacing: -.02em; }
+  :focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
 }
 
 html { scroll-behavior: smooth; }
 
-/* Signed-in page body: fills the space next to the sidebar up to a comfortable width.
+/* Signed-in page body, as wide as the header.
    Form and reading pages narrow it with a max-w-* utility, which wins over this. */
 @layer components {
   .page-container {
-    @apply mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8;
+    @apply mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 sm:py-8;
   }
 }
 
+/* A button is a key: it stands on an edge, ink runs in from the left under the mouse, and a press pushes it down. */
+@layer components {
+  .btn-key {
+    --lip: #1A34CC; --deep: 4px;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-center font-bold text-white;
+    min-height: 52px; border: 1px solid #2446FF;
+    background: linear-gradient(#0B0B0D, #0B0B0D) no-repeat 0 0 / 0 100% #2446FF;
+    box-shadow: 0 var(--deep) 0 var(--lip);
+    transition: background-size .32s cubic-bezier(.3, .8, .3, 1), color .2s, border-color .2s, box-shadow .12s, transform .12s;
+  }
+  .btn-key-line { --lip: #0B0B0D; border-color: #0B0B0D; background-color: #fff; color: #0B0B0D; }
+  .btn-key-green { --lip: #0D5A2E; border-color: #12753C; background-color: #12753C; }
+  .btn-key-red { --lip: #86190F; border-color: #B42318; background-color: #B42318; }
+  .btn-key-sm { --deep: 3px; min-height: 44px; padding-inline: 20px; font-size: 15px; }
+  @media (hover: hover) {
+    .btn-key:hover:not(:disabled), .group:hover .btn-key { --lip: #2446FF; background-size: 100% 100%; border-color: #0B0B0D; color: #fff; }
+  }
+  .btn-key:active:not(:disabled) { transform: translateY(var(--deep)); box-shadow: 0 0 0 var(--lip); }
+  .btn-key:disabled { opacity: .5; box-shadow: none; }
+
+  /* Rounded dark opening of a page, over a photo. */
+  .page-hero {
+    width: calc(100% - 32px); max-width: 1192px; margin: 20px auto 0; border-radius: 26px; overflow: hidden;
+    background: linear-gradient(90deg, rgb(11 11 13 / .92), rgb(11 11 13 / .45)), url('/photos/site-1.jpg') center / cover #0B0B0D;
+  }
+  .display { font-weight: 800; letter-spacing: -.045em; line-height: .98; text-wrap: balance; }
+  .chip { @apply inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 font-semibold text-slate-900; min-height: 44px; }
+  .chip:hover { border-color: #BCBCC6; }
+  .chip[aria-pressed='true'] { background: #0B0B0D; border-color: #0B0B0D; color: #fff; }
+}
+
 @layer utilities {
-  .glass {
-    @apply bg-white/10 backdrop-blur-xl border border-white/20 shadow-xl;
-  }
-  .glass-light {
-    @apply bg-white/70 backdrop-blur-md border border-white/80 shadow-lg;
-  }
-  .glass-strong {
-    @apply bg-white/15 backdrop-blur-2xl border border-white/25 shadow-2xl;
-  }
-  .text-gradient {
-    @apply bg-gradient-to-r from-white to-gold-300 bg-clip-text text-transparent;
-  }
-  .bg-mesh {
-    background-image:
-      radial-gradient(at 40% 20%, rgba(32,116,151,0.28) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, rgba(159,116,55,0.18) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, rgba(11,46,61,0.25) 0px, transparent 50%),
-      radial-gradient(at 80% 50%, rgba(48,149,192,0.15) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, rgba(159,116,55,0.14) 0px, transparent 50%);
-  }
+  .bg-mesh { background-color: #F5F5F7; }
 
   /* Premium Keyframe Animations for Glassmorphism (Extremely Gentle & Slow) */
   @keyframes float {
@@ -99,12 +108,8 @@ html { scroll-behavior: smooth; }
   .animate-spin-slow {
     animation: spin-slow 40s linear infinite;
   }
+}
 
-  /* Glass hover transition (Very clean & professional) */
-  .glass-interactive {
-    @apply transition-all duration-300 ease-out hover:bg-white/15 hover:border-white/35 hover:-translate-y-[2px] hover:shadow-xl hover:shadow-brand-500/5 cursor-pointer;
-  }
-  .glass-light-interactive {
-    @apply transition-all duration-300 ease-out hover:bg-white/90 hover:border-white/90 hover:-translate-y-[2px] hover:shadow-xl hover:shadow-brand-600/5 cursor-pointer;
-  }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

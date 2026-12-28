@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Download, LogOut, UserRound } from 'lucide-react';
+import { ChevronDown, Download, LogOut, UserRound, type LucideIcon } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -28,7 +28,7 @@ function Avatar({ size }: { size: 'sm' | 'lg' }) {
 }
 
 /** Header account menu: who is signed in, profile, install, and sign out. */
-export default function UserMenu() {
+export default function UserMenu({ links = [] }: { links?: { href: string; label: string; icon: LucideIcon }[] }) {
   const { user, logout } = useAuthStore();
   const { mode, manual, install } = usePwaInstall();
   const [guideOpen, setGuideOpen] = useState(false);
@@ -72,6 +72,11 @@ export default function UserMenu() {
             <DropdownMenuItem asChild className={ITEM}>
               <Link href="/profile"><UserRound className="w-4 h-4 text-slate-500" aria-hidden />My Profile</Link>
             </DropdownMenuItem>
+            {links.map(({ href, label, icon: Icon }) => (
+              <DropdownMenuItem key={href} asChild className={`${ITEM} lg:hidden`}>
+                <Link href={href}><Icon className="w-4 h-4 text-slate-500" aria-hidden />{label}</Link>
+              </DropdownMenuItem>
+            ))}
             {mode !== 'hidden' && (
               <DropdownMenuItem onSelect={handleInstall} className={ITEM}>
                 <Download className="w-4 h-4 text-slate-500" aria-hidden />Install App

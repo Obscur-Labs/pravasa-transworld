@@ -402,8 +402,8 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
 
                 <Button className="mt-5 w-full" size="lg" onClick={handleSubmit} disabled={!canSubmit}>
                   {submitting
-                    ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting...</>
-                    : <><ShieldCheck className="w-4 h-4 mr-2" />Submit for verification</>}
+                    ? <><Loader2 className="w-4 h-4 animate-spin" />Submitting...</>
+                    : <><ShieldCheck className="w-4 h-4" />Submit for verification</>}
                 </Button>
                 <button
                   type="button"

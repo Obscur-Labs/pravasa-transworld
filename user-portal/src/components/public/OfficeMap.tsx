@@ -16,7 +16,7 @@ export default function OfficeMap({ className = '' }: { className?: string }) {
         referrerPolicy="no-referrer-when-downgrade"
       />
       <a href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noopener noreferrer"
-        className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-brand-900 px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-brand-800">
+        className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-brand-950">
         <MapPin className="w-3.5 h-3.5" />Open in Google Maps
       </a>
     </div>

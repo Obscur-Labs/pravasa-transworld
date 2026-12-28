@@ -30,7 +30,7 @@ const breadcrumbSchema = {
 // appear without a redeploy.
 export default function CountriesPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc]">
+    <div className="min-h-screen flex flex-col bg-white">
       <JsonLd data={breadcrumbSchema} />
       <Navbar />
       <CountryListing />

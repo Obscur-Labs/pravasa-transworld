@@ -15,7 +15,7 @@ function PostCard({ p }: { p: PostSummary }) {
         {p.coverUrl && <img src={p.coverUrl} alt={p.coverAlt} loading="lazy" className="w-full h-full object-cover" />}
       </div>
       <div className="p-5">
-        <p className="text-xs font-bold uppercase tracking-wide text-gold-600">{p.category}</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-brand-600">{p.category}</p>
         <h2 className="mt-1 font-bold text-brand-950 group-hover:underline">{p.title}</h2>
         {p.excerpt && <p className="mt-2 text-sm text-slate-600 line-clamp-3">{p.excerpt}</p>}
         <p className="mt-3 text-xs text-slate-400">{formatDate(p.publishAt)} · {p.readingTime} min read</p>
@@ -34,10 +34,9 @@ export function BlogList() {
 
   return (
     <>
-      <section className="bg-gradient-to-br from-brand-950 to-brand-800 text-white">
+      <section className="page-hero text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-          <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-3">Blog</p>
-          <h1 className="text-4xl sm:text-5xl font-extrabold">Visa guides and travel tips</h1>
+          <h1 className="display text-[clamp(40px,6vw,72px)]">Visa guides and travel tips</h1>
         </div>
       </section>
       <section className="py-10 px-4 sm:px-6 lg:px-8">
@@ -46,7 +45,7 @@ export function BlogList() {
             <div className="flex flex-wrap gap-2 mb-6">
               {['', ...data.categories].map((c) => (
                 <button key={c || 'all'} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
-                  className={`px-3 py-1.5 rounded-full border text-sm font-medium ${category === c ? 'bg-brand-950 text-white border-brand-950' : 'border-slate-200 text-slate-600'}`}>
+                  className="chip">
                   {c || 'All'}
                 </button>
               ))}
@@ -78,7 +77,7 @@ export function BlogPost({ slug }: { slug: string }) {
   return (
     <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
       <Link href="/blog" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-900"><ArrowLeft className="w-4 h-4" />All posts</Link>
-      <p className="mt-6 text-xs font-bold uppercase tracking-wide text-gold-600">{post.category}</p>
+      <p className="mt-6 text-xs font-bold uppercase tracking-wide text-brand-600">{post.category}</p>
       <h1 className="mt-2 text-3xl sm:text-4xl font-extrabold text-brand-950 leading-tight">{post.title}</h1>
       <p className="mt-3 flex items-center gap-2 text-sm text-slate-500">{post.author && <>{post.author} · </>}{formatDate(post.publishAt)} · <Clock className="w-3.5 h-3.5" />{post.readingTime} min read</p>
       {post.coverUrl && <img src={post.coverUrl} alt={post.coverAlt} className="mt-6 w-full rounded-2xl aspect-[1200/630] object-cover" />}
@@ -89,7 +88,7 @@ export function BlogPost({ slug }: { slug: string }) {
       </div>
       <div className="mt-10 rounded-2xl bg-brand-950 text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <p className="font-semibold">Ready to apply? We check every document before it reaches the embassy.</p>
-        <Link href="/countries" className="shrink-0 rounded-lg bg-gold-600 px-5 py-2.5 font-bold hover:bg-gold-700">Find your visa</Link>
+        <Link href="/countries" className="btn-key shrink-0">Find your visa</Link>
       </div>
       {related.length > 0 && (
         <div className="mt-12">

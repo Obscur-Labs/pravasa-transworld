@@ -1,97 +1,49 @@
-﻿'use client';
+'use client';
 import Link from 'next/link';
-import { Mail, Phone, MapPin, Clock, Globe } from 'lucide-react';
 import { SERVICES } from '@/lib/services';
-import { telHref, useBusinessInfo, websiteHref } from '@/lib/business';
+import { telHref, useBusinessInfo, websiteHref, whatsappHref } from '@/lib/business';
+
+const VISAS = [
+  ['/countries', 'All countries'], ['/arrival-cards', 'Arrival cards'], ['/dashboard', 'My trips'],
+  ['/b2b-agents', 'For agents'], ['/testimonials', 'Reviews'],
+];
+const COMPANY = [['/about', 'About'], ['/blog', 'Blog'], ['/contact', 'Contact'], ['/privacy', 'Privacy policy'], ['/terms', 'Terms of service']];
+
+function Column({ title, links }: { title: string; links: string[][] }) {
+  return (
+    <div>
+      <strong>{title}</strong>
+      {links.map(([href, label]) => <Link key={href} href={href} className="block py-1.5 text-white/80 underline-offset-4 hover:text-white hover:underline">{label}</Link>)}
+    </div>
+  );
+}
 
 export default function Footer() {
   const biz = useBusinessInfo();
-  const contacts: { icon: typeof Mail; text: string; href?: string }[] = [
-    { icon: MapPin, text: biz.address },
-    ...biz.phones.map((p) => ({ icon: Phone, text: p, href: telHref(p) })),
-    { icon: Mail, text: biz.email, href: `mailto:${biz.email}` },
-    { icon: Clock, text: biz.businessHours },
-    { icon: Globe, text: biz.website, href: websiteHref(biz.website) },
-  ];
-
+  const link = 'block py-1.5 break-words text-white/80 underline-offset-4 hover:text-white hover:underline';
   return (
-    <footer className="bg-slate-50 border-t border-slate-200/60">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-5 gap-8">
-          <div className="sm:col-span-3 md:col-span-2">
-            <img
-              src="/logo.png"
-              alt="Pravasa Transworld"
-              width={1841}
-              height={516}
-              className="h-11 w-auto mb-5"
-            />
-            <p className="text-sm text-slate-500 leading-relaxed max-w-sm mb-6 font-semibold">
-              Online visa, e-visa and arrival card services for Indian travellers, from Surat, Gujarat.
-            </p>
-            <div className="space-y-2 font-semibold">
-              {contacts.map(({ icon: Icon, text, href }) => (
-                <div key={text} className="flex items-start gap-2.5 text-slate-500 text-sm">
-                  <Icon className="w-4 h-4 text-gold-600 flex-shrink-0 mt-0.5" />
-                  {href ? <a href={href} className="hover:text-brand-900 hover:underline break-all">{text}</a> : text}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <h4 className="text-slate-900 font-extrabold text-base mb-4">Quick Links</h4>
-            <ul className="space-y-2.5 text-sm font-semibold">
-              {[
-                ['/countries', 'Destinations'],
-                ['/arrival-cards', 'Arrival Cards'],
-                ['/b2b-agents', 'B2B Agents'],
-                ['/testimonials', 'Reviews'],
-                ['/blog', 'Blog'],
-                ['/about', 'About'],
-                ['/contact', 'Contact'],
-                ['/login', 'Apply Now'],
-              ].map(([href, label]) => (
-                <li key={href}>
-                  <Link href={href} className="text-slate-600 hover:text-brand-900 transition-colors">
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-slate-900 font-extrabold text-base mb-4">Services</h4>
-            <ul className="space-y-2.5 text-sm font-semibold">
-              {SERVICES.map((s) => (
-                <li key={s.key}>
-                  <Link href={`/services/${s.slug}`} className="text-slate-600 hover:text-brand-900 transition-colors">
-                    {s.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-slate-900 font-extrabold text-base mb-4">Legal</h4>
-            <ul className="space-y-2.5 text-sm font-semibold">
-              {[['/privacy', 'Privacy Policy'], ['/terms', 'Terms of Service']].map(([href, label]) => (
-                <li key={href}>
-                  <Link href={href} className="text-slate-600 hover:text-brand-900 transition-colors">
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+    <footer className="mt-auto bg-brand-950 text-white">
+      <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-8 gap-y-10 px-4 py-14 sm:px-6 md:grid-cols-3 lg:grid-cols-[1.4fr_1.3fr_1fr_1fr_1fr]">
+        <div className="col-span-2 md:col-span-3 lg:col-span-1">
+          <img src="/logo-light.png" alt="Pravasa Transworld" width={1236} height={368} className="h-12 w-auto" />
+          <p className="mt-4 max-w-[30ch] text-white/70">Visas, e-visas and arrival cards for Indian travellers, from Surat, Gujarat.</p>
         </div>
-
-        <div className="border-t border-slate-200 mt-12 pt-8 text-sm text-center text-slate-400 font-bold">
-          © {new Date().getFullYear()} {biz.companyName}. All rights reserved.
+        <div className="col-span-2 md:col-span-1">
+          <strong>Contact</strong>
+          {biz.phones.map((p) => <a key={p} href={telHref(p)} className={link}>Call {p}</a>)}
+          {biz.phones[0] && <a href={whatsappHref(biz.phones[0])} target="_blank" rel="noopener noreferrer" className={link}>WhatsApp us</a>}
+          <a href={`mailto:${biz.email}`} className={link}>{biz.email}</a>
+          <a href={websiteHref(biz.website)} className={link}>{biz.website}</a>
+          <p className="max-w-[32ch] py-1.5 text-white/70">{biz.address}</p>
+          <p className="text-white/70">{biz.businessHours}</p>
         </div>
+        <Column title="Visas" links={VISAS} />
+        <Column title="Services" links={SERVICES.map((s) => [`/services/${s.slug}`, s.name])} />
+        <Column title="Company" links={COMPANY} />
       </div>
+      <p className="mx-auto max-w-[1240px] border-t border-white/15 px-4 py-6 text-sm text-white/60 sm:px-6">
+        © {new Date().getFullYear()} {biz.companyName}. All rights reserved.
+      </p>
     </footer>
   );
 }

@@ -21,9 +21,9 @@ export function ParentLinkNotice({ application }: { application: Application }) 
   if (!link) return null;
   const broken = link.status === 'broken';
   return (
-    <Card className={broken ? 'border-red-200 bg-red-50' : 'border-gold-200 bg-gold-50/50'}>
+    <Card className={broken ? 'border-red-200 bg-red-50' : 'border-brand-200 bg-brand-50/50'}>
       <CardContent className="p-5 flex items-start gap-3">
-        {broken ? <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" /> : <Link2 className="w-5 h-5 text-gold-600 flex-shrink-0 mt-0.5" />}
+        {broken ? <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" /> : <Link2 className="w-5 h-5 text-brand-600 flex-shrink-0 mt-0.5" />}
         <div className="text-sm">
           <p className={`font-semibold ${broken ? 'text-red-800' : 'text-slate-900'}`}>
             {broken ? 'Parent link broken' : `Travelling with parent application ${link.ref}`}
@@ -68,7 +68,7 @@ export function VfsCard({ application, letterUrl }: { application: Application; 
       <CardContent className="p-5 space-y-4 text-sm">
         {appt?.sentAt && (
           <div>
-            <p className="font-semibold text-slate-900 flex items-center gap-1.5 mb-2"><CalendarClock className="w-4 h-4 text-gold-600" />VFS appointment</p>
+            <p className="font-semibold text-slate-900 flex items-center gap-1.5 mb-2"><CalendarClock className="w-4 h-4 text-brand-600" />VFS appointment</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[['Centre', appt.centre], ['Date', fmt(appt.date)], ['Time', appt.time], ['Reference', appt.reference]].map(([k, v]) => (
                 <div key={k}><p className="text-xs text-slate-400">{k}</p><p className="font-medium text-slate-900 break-words">{v || '-'}</p></div>
@@ -76,7 +76,7 @@ export function VfsCard({ application, letterUrl }: { application: Application; 
             </div>
             <div className="flex flex-wrap gap-2 mt-3">
               <button type="button" onClick={download} disabled={downloading}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold px-3 py-2 disabled:opacity-60">
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-950 text-white text-xs font-semibold px-3 py-2 disabled:opacity-60">
                 {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Documents to carry (PDF)
               </button>
               {letterUrl && (
@@ -90,11 +90,11 @@ export function VfsCard({ application, letterUrl }: { application: Application; 
         )}
         {decided.length > 0 && (
           <div className={appt?.sentAt ? 'border-t border-slate-100 pt-4' : ''}>
-            <p className="font-semibold text-slate-900 flex items-center gap-1.5 mb-2"><Fingerprint className="w-4 h-4 text-gold-600" />Biometrics</p>
+            <p className="font-semibold text-slate-900 flex items-center gap-1.5 mb-2"><Fingerprint className="w-4 h-4 text-brand-600" />Biometrics</p>
             <ul className="space-y-1.5">
               {decided.map((t) => (
                 <li key={t.key} className="flex items-start gap-2">
-                  <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${t.submission!.mode === 'pravasa' ? 'text-green-600' : 'text-gold-600'}`} />
+                  <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${t.submission!.mode === 'pravasa' ? 'text-green-600' : 'text-brand-600'}`} />
                   <span>
                     <b>{nameOf(application, t.label)}</b>{' '}
                     {t.submission!.mode === 'pravasa'
@@ -146,14 +146,14 @@ export function AdditionalDocsCard({ application, documents, onUploaded }: {
   };
 
   return (
-    <Card className={open ? 'border-gold-300' : undefined}>
+    <Card className={open ? 'border-brand-300' : undefined}>
       <CardContent className="p-5 text-sm space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="font-semibold text-slate-900">Submit additional documents</p>
             <p className="text-xs text-slate-500">Embassy request{ad.dueDate && <> · due {fmt(ad.dueDate)}</>}</p>
           </div>
-          {open > 0 && <span className="text-[11px] font-semibold text-gold-700 bg-gold-50 border border-gold-200 rounded-full px-2 py-0.5">Action needed</span>}
+          {open > 0 && <span className="text-[11px] font-semibold text-brand-700 bg-brand-50 border border-brand-200 rounded-full px-2 py-0.5">Action needed</span>}
         </div>
         {ad.note && <p className="text-slate-600 bg-slate-50 rounded-lg px-3 py-2">{ad.note}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

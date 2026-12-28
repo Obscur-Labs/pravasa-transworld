@@ -296,7 +296,7 @@ function TravelPlanModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" style={{ background: 'rgba(2,6,23,0.7)', backdropFilter: 'blur(8px)' }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden my-6">
-        <div className="px-6 pt-5 pb-4 flex items-start justify-between" style={{ background: 'linear-gradient(135deg,#0B2E3D 0%,#207497 60%,#3095C0 100%)' }}>
+        <div className="px-6 pt-5 pb-4 flex items-start justify-between" style={{ background: 'linear-gradient(135deg,#0B0B0D 0%,#2446FF 60%,#3095C0 100%)' }}>
           <div>
             <h2 className="text-white font-bold text-lg leading-tight">Plan Your Travel</h2>
             <p className="text-brand-200 text-xs mt-0.5 flex items-center gap-1"><Globe className="w-3 h-3" /> {country.name}</p>
@@ -355,7 +355,7 @@ function TravelPlanModal({
               </button>
             </div>
             <div className="grid grid-cols-7 mb-1">
-              {WEEK_DAYS.map((d) => <div key={d} className="text-center text-xs font-semibold text-gold-600 py-1">{d}</div>)}
+              {WEEK_DAYS.map((d) => <div key={d} className="text-center text-xs font-semibold text-brand-600 py-1">{d}</div>)}
             </div>
             <div className="grid grid-cols-7 gap-y-1">
               {cells.map((d, i) => {
@@ -390,7 +390,7 @@ function TravelPlanModal({
             onClick={() => canConfirm && onConfirm({ startDate: fmtDate(startDate!), endDate: fmtDate(endDate!), adults, children })}
             disabled={!canConfirm}
             className="w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            style={canConfirm ? { background: 'linear-gradient(135deg,#0B2E3D,#207497)', color: 'white', boxShadow: '0 4px 15px rgba(32,116,151,0.35)' } : { background: '#f1f5f9', color: '#94a3b8' }}>
+            style={canConfirm ? { background: 'linear-gradient(135deg,#0B0B0D,#2446FF)', color: 'white', boxShadow: '0 4px 15px rgba(32,116,151,0.35)' } : { background: '#f1f5f9', color: '#94a3b8' }}>
             Continue
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -558,7 +558,7 @@ function VisaOverviewModal({
           {/* Details grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {visa.visaSubType && (
-              <div className="bg-gold-50 border border-gold-100 rounded-2xl p-3.5">
+              <div className="bg-brand-50 border border-brand-100 rounded-2xl p-3.5">
                 <p className="text-xs text-brand-800 font-semibold mb-1">Visa Type</p>
                 <p className="text-sm font-bold text-brand-950">{labelFor('visaSubType', visa.visaSubType)}</p>
               </div>
@@ -643,7 +643,7 @@ function VisaOverviewModal({
                         <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                           <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{isDoc ? 'Upload' : 'Answer'}</span>
                           {applicantType === 'child' && <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full">Children only</span>}
-                          {applicantType === 'both' && <span className="text-[10px] font-semibold text-gold-600 bg-gold-50 px-1.5 py-0.5 rounded-full">All travellers</span>}
+                          {applicantType === 'both' && <span className="text-[10px] font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded-full">All travellers</span>}
                         </div>
                       </div>
                       <span className={`text-[10px] px-2 py-0.5 rounded-full flex-shrink-0 ${required ? 'font-bold text-red-500 bg-red-100' : 'font-medium text-slate-400 bg-slate-200'}`}>
@@ -670,7 +670,7 @@ function VisaOverviewModal({
         {/* Footer CTA */}
         <div className="px-5 sm:px-6 py-4 border-t border-slate-100 bg-white flex-shrink-0">
           <button onClick={handleContinue}
-            className="w-full py-3.5 bg-brand-900 hover:bg-brand-800 active:bg-brand-800 text-white font-bold text-sm rounded-2xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] shadow-sm hover:shadow-md">
+            className="w-full py-3.5 bg-brand-600 hover:bg-brand-950 active:bg-brand-800 text-white font-bold text-sm rounded-2xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] shadow-sm hover:shadow-md">
             Continue with {visa.name}
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -1578,7 +1578,7 @@ export default function ApplyPage() {
               {req.required && <span className="text-red-500">*</span>}
               {!req.required && <span className="text-slate-400 text-xs font-normal">(optional)</span>}
               {applicantType === 'child' && <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full">Children only</span>}
-              {applicantType === 'both' && <span className="text-[10px] font-semibold text-gold-600 bg-gold-50 px-1.5 py-0.5 rounded-full">All travellers</span>}
+              {applicantType === 'both' && <span className="text-[10px] font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded-full">All travellers</span>}
             </p>
             {req.description && <p className="text-xs text-slate-400 mt-0.5">{req.description}</p>}
           </div>
@@ -1625,7 +1625,7 @@ export default function ApplyPage() {
             {source?.type === 'files' ? 'Add more files' : 'Upload files'}
           </button>
           {req.sampleUrl && (
-            <a href={req.sampleUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-semibold text-gold-700 hover:underline">
+            <a href={req.sampleUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
               <FileText className="w-3.5 h-3.5" />View sample
             </a>
           )}
@@ -1828,16 +1828,16 @@ export default function ApplyPage() {
               return (
                 <div className="space-y-5">
                   {needsParentLink(activeTr) && (
-                    <div className={`rounded-xl border-2 p-4 ${showErrors && !links.length ? 'border-red-200 bg-red-50/40' : 'border-gold-200 bg-gold-50/40'}`}>
+                    <div className={`rounded-xl border-2 p-4 ${showErrors && !links.length ? 'border-red-200 bg-red-50/40' : 'border-brand-200 bg-brand-50/40'}`}>
                       <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                        <Link2 className="w-4 h-4 text-gold-600" /> Link with parent (same application) <span className="text-red-500">*</span>
+                        <Link2 className="w-4 h-4 text-brand-600" /> Link with parent (same application) <span className="text-red-500">*</span>
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5 mb-3">Tick the adult(s) on this application who are {activeTr.label}&apos;s parents or guardian.</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {travelers.filter((t) => t.type === 'adult').map((adult) => {
                           const link = links.find((l) => l.key === adult.key);
                           return (
-                            <div key={adult.key} className={`rounded-lg border p-3 ${link ? 'border-gold-400 bg-white' : 'border-slate-200 bg-white'}`}>
+                            <div key={adult.key} className={`rounded-lg border p-3 ${link ? 'border-brand-400 bg-white' : 'border-slate-200 bg-white'}`}>
                               <label className="flex items-center gap-2 cursor-pointer">
                                 <input type="checkbox" checked={!!link} onChange={() => toggleParent(activeTr.key, adult.key)} className="w-4 h-4 rounded" />
                                 <span className="text-sm font-semibold text-slate-900">{adult.label}</span>
@@ -1890,7 +1890,7 @@ export default function ApplyPage() {
                     ) : (
                       <div key={`d:${item.doc._id || item.doc.name}`} className={item.doc.showWhen ? 'animate-fade-in' : undefined}>
                         {item.doc.showWhen && triggerText(item.doc, activeTr) && (
-                          <p className="text-[11px] font-semibold text-gold-700 mb-1.5">Because: {triggerText(item.doc, activeTr)}</p>
+                          <p className="text-[11px] font-semibold text-brand-700 mb-1.5">Because: {triggerText(item.doc, activeTr)}</p>
                         )}
                         {renderDocCard(activeTr, item.doc)}
                       </div>
@@ -1954,8 +1954,8 @@ export default function ApplyPage() {
             </div>
 
             {user?.promoApplicable !== false && (
-              <div className="border border-gold-200 bg-gold-50/50 rounded-xl p-4 mb-4">
-                <p className="text-xs font-semibold text-gold-700 uppercase tracking-wide mb-2 flex items-center gap-1">
+              <div className="border border-brand-200 bg-brand-50/50 rounded-xl p-4 mb-4">
+                <p className="text-xs font-semibold text-brand-700 uppercase tracking-wide mb-2 flex items-center gap-1">
                   <Tag className="w-3 h-3" /> Promo Code
                 </p>
                 {promoResult ? (
@@ -1982,10 +1982,10 @@ export default function ApplyPage() {
                         onKeyDown={(e) => e.key === 'Enter' && handleApplyPromo()}
                         placeholder="Enter promo code"
                         aria-label="Promo code"
-                        className="flex-1 h-9 px-3 text-sm font-mono font-semibold tracking-widest uppercase rounded-lg border border-gold-200 bg-white focus:outline-none focus:ring-2 focus:ring-gold-400"
+                        className="flex-1 h-9 px-3 text-sm font-mono font-semibold tracking-widest uppercase rounded-lg border border-brand-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-400"
                       />
                       <button type="button" onClick={handleApplyPromo} disabled={promoLoading || !promoInput.trim()}
-                        className="px-4 h-9 text-sm font-semibold text-white bg-brand-900 hover:bg-brand-800 disabled:opacity-50 rounded-lg flex items-center gap-1.5 transition-colors">
+                        className="px-4 h-9 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-950 disabled:opacity-50 rounded-lg flex items-center gap-1.5 transition-colors">
                         {promoLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
                         Apply
                       </button>
@@ -2045,7 +2045,7 @@ export default function ApplyPage() {
               <span className="text-xs text-slate-400 tabular-nums">{doneCount} of {sections.length}</span>
             </div>
             <div className="h-1.5 rounded-full bg-slate-100 mb-3 overflow-hidden">
-              <div className="h-full bg-gold-600 transition-all" style={{ width: `${(doneCount / sections.length) * 100}%` }} />
+              <div className="h-full bg-brand-600 transition-all" style={{ width: `${(doneCount / sections.length) * 100}%` }} />
             </div>
             <ul className="space-y-1">
               {sections.map((sec) => (
@@ -2086,7 +2086,7 @@ export default function ApplyPage() {
             <div className="mt-4 space-y-2">
               {submitButton()}
               <Button type="button" variant="outline" className="w-full" onClick={saveDraftNow} disabled={savingDraft || submitting}>
-                {savingDraft ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Save className="w-4 h-4 mr-1.5" />}
+                {savingDraft ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Save draft
               </Button>
               {draftId && <p className="text-[11px] text-slate-400 text-center">Autosaves to My Applications every 20 seconds</p>}
@@ -2335,7 +2335,7 @@ export default function ApplyPage() {
       {step < 3 && (
         <div className="flex items-center justify-between mt-6">
           <Button variant="outline" onClick={goBack} disabled={step === 1 || submitting}>
-            <ChevronLeft className="w-4 h-4 mr-1" /> Back
+            <ChevronLeft className="w-4 h-4" /> Back
           </Button>
           <Button onClick={goNext} disabled={!canProceed()}>
             Next <ChevronRight className="w-4 h-4 ml-1" />

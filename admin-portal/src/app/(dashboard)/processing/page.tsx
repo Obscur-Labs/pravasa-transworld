@@ -245,8 +245,8 @@ export default function ProcessingBoardPage() {
                   </p>
                 ) : (
                   groupByFamily(colApps).map((group) => group.length > 1 ? (
-                    <div key={group[0].familyId} className="rounded-xl border-2 border-dashed border-gold-500/60 bg-gold-500/5 p-2 space-y-2">
-                      <p className="px-1 text-[11px] font-bold text-gold-700 dark:text-gold-400">{group[0].familyId} · family of {group.length} applications</p>
+                    <div key={group[0].familyId} className="rounded-xl border-2 border-dashed border-brand-500/60 bg-brand-500/5 p-2 space-y-2">
+                      <p className="px-1 text-[11px] font-bold text-brand-700 dark:text-brand-400">{group[0].familyId} · family of {group.length} applications</p>
                       {group.map(renderCard)}
                     </div>
                   ) : renderCard(group[0]))

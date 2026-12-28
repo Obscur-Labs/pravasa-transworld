@@ -67,7 +67,7 @@ export default function ApplicationsPage() {
           <p className="text-slate-500 text-sm mt-1">Manage and track all your visa applications.</p>
         </div>
         <Button asChild>
-          <Link href="/apply"><Plus className="w-4 h-4 mr-2" />New Application</Link>
+          <Link href="/apply"><Plus className="w-4 h-4" />New Application</Link>
         </Button>
       </div>
 

@@ -27,11 +27,7 @@ export default function ContactSection() {
   };
 
   return (
-    <section id="contact" className="py-14 sm:py-16 bg-gradient-to-b from-white to-brand-50/20 relative overflow-hidden">
-      {/* Decorative light glowing blobs with very slow & gentle animations */}
-      <div className="absolute top-0 left-1/3 w-96 h-96 bg-brand-100/20 rounded-full blur-3xl pointer-events-none animate-pulse-glow" />
-      <div className="absolute bottom-0 right-10 w-80 h-80 bg-gold-100/20 rounded-full blur-3xl pointer-events-none animate-float" />
-
+    <section id="contact" className="py-14 sm:py-16 bg-white">
       {/* The page hero already introduces this, so the section goes straight to details and form. */}
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
@@ -46,12 +42,12 @@ export default function ContactSection() {
                 { icon: Clock, label: 'Hours', value: biz.businessHours },
                 { icon: Globe, label: 'Website', value: biz.website, href: websiteHref(biz.website) },
               ].map(({ icon: Icon, label, value, href }) => (
-                <div key={`${label}-${value}`} className="bg-white rounded-3xl px-5 py-4 flex items-center gap-4 border border-slate-100 hover:border-brand-200 shadow-sm transition-all duration-300">
-                  <div className="w-10 h-10 bg-brand-50 border border-brand-100/50 rounded-xl flex items-center justify-center flex-shrink-0">
-                    <Icon className="w-5 h-5 text-brand-600" />
+                <div key={`${label}-${value}`} className="rounded-[18px] bg-slate-50 px-5 py-4 flex items-center gap-4">
+                  <div className="w-10 h-10 bg-brand-950 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <Icon className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <p className="text-xs text-slate-400 font-bold tracking-wide uppercase">{label}</p>
+                    <p className="text-sm text-slate-500">{label}</p>
                     {href
                       ? <a href={href} className="block text-slate-800 font-extrabold text-sm mt-0.5 hover:text-brand-700 hover:underline break-all">{value}</a>
                       : <p className="text-slate-800 font-extrabold text-sm mt-0.5">{value}</p>}
@@ -151,7 +147,7 @@ export default function ContactSection() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full flex items-center justify-center gap-2 bg-brand-900 hover:bg-brand-800 disabled:opacity-60 text-white font-bold py-3 rounded-2xl transition-all duration-300 text-sm shadow-lg shadow-brand-600/10 hover:shadow-brand-600/20 hover:scale-[1.02] active:scale-[0.98] border-0"
+                    className="btn-key w-full"
                   >
                     {submitting ? (
                       <><Loader2 className="w-4 h-4 animate-spin text-white" />Sending...</>

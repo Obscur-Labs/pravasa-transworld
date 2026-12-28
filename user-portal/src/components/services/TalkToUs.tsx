@@ -19,7 +19,7 @@ export default function TalkToUs() {
         ))}
         {primary && (
           <a href={whatsappHref(primary)} target="_blank" rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 rounded-xl bg-gold-600 py-2.5 text-sm font-bold hover:bg-gold-700">
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold hover:bg-brand-700">
             <MessageCircle className="h-4 w-4" />WhatsApp us
           </a>
         )}

@@ -52,17 +52,17 @@ export default function ArrivalCards() {
 
   return (
     <>
-      <section className="bg-gradient-to-br from-brand-950 to-brand-800 text-white">
+      <section className="page-hero text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-10 items-center">
           <div>
-            <p className="text-sm text-gold-300 mb-3"><Link href="/" className="hover:underline">Home</Link> / Arrival Cards</p>
-            <h1 className="text-4xl sm:text-5xl font-extrabold leading-tight">Digital Arrival Cards</h1>
+            <p className="text-sm text-white/75 mb-3"><Link href="/" className="hover:underline">Home</Link> / Arrival Cards</p>
+            <h1 className="display text-[clamp(40px,6vw,72px)]">Digital Arrival Cards</h1>
             <p className="mt-4 text-white/80 text-lg max-w-xl">
               Mandatory for travellers to several countries. Submit up to 3 days before arrival, and we fill it correctly for you.
             </p>
             {price !== null && (
               <p className="mt-6 flex items-baseline gap-2">
-                <span className="text-5xl font-extrabold text-gold-400">{formatCurrency(price)}</span>
+                <span className="text-5xl font-extrabold">{formatCurrency(price)}</span>
                 <span className="text-white/70">per traveller</span>
               </p>
             )}
@@ -105,7 +105,7 @@ export default function ArrivalCards() {
                       className="mt-1 w-full h-11 rounded-lg border border-slate-200 px-3 text-sm" />
                   </label>
                 </div>
-                <button type="submit" className="w-full h-12 rounded-lg bg-brand-950 text-white font-bold hover:bg-brand-900">
+                <button type="submit" className="btn-key w-full">
                   Continue
                 </button>
                 <p className="text-[11px] text-slate-400">Adult price includes the service fee and GST. Your exact total is shown before you pay.</p>
@@ -118,7 +118,7 @@ export default function ArrivalCards() {
       {countries && countries.length > 0 && (
         <section className="py-14 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto">
-            <h2 className="text-3xl font-extrabold text-brand-950 mb-8">All arrival cards</h2>
+            <h2 className="display text-[clamp(28px,3.6vw,44px)] mb-8">All arrival cards</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {countries.map((c) => (
                 <div key={c._id} className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
@@ -126,7 +126,7 @@ export default function ArrivalCards() {
                   <h3 className="text-lg font-bold text-brand-950">{c.name}</h3>
                   <p className="text-sm text-slate-500">{c.arrivalCard!.name}</p>
                   {c.arrivalCard!.price !== null && <p className="text-2xl font-extrabold text-brand-950 my-3">{formatCurrency(c.arrivalCard!.price)}</p>}
-                  <Link href={applyHref(c)} className="inline-flex items-center gap-1.5 rounded-lg border border-brand-950 px-4 py-2 text-sm font-bold text-brand-950 hover:bg-brand-950 hover:text-white transition-colors">
+                  <Link href={applyHref(c)} className="btn-key btn-key-line btn-key-sm">
                     <Plane className="w-4 h-4" />Apply for Arrival Card
                   </Link>
                 </div>
@@ -136,7 +136,7 @@ export default function ArrivalCards() {
         </section>
       )}
 
-      <section className="py-14 px-4 sm:px-6 lg:px-8 bg-[#f4f2ee]">
+      <section className="py-14 px-4 sm:px-6 lg:px-8 bg-slate-50">
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-5">
           {NOTES.map((n) => (
             <div key={n.title} className="rounded-2xl border border-slate-200 bg-white p-6">

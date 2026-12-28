@@ -1,17 +1,17 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Urbanist } from 'next/font/google';
 import './globals.css';
 import Script from 'next/script';
 import { Toaster } from '@/components/ui/toaster';
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar';
 import { PWA_CAPTURE_SCRIPT } from '@/lib/pwaCaptureScript';
 
-const inter = Inter({ subsets: ['latin'] });
+const font = Urbanist({ subsets: ['latin'], weight: ['500', '600', '700', '800'], variable: '--font' });
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://pravasatransworld.com';
 
 export const viewport: Viewport = {
-  themeColor: '#0B2E3D', // brand navy, straight off the logo
+  themeColor: '#0B0B0D',
   width: 'device-width',
   initialScale: 1,
 };
@@ -112,8 +112,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={inter.className}>
+    <html lang="en" className={font.variable} suppressHydrationWarning>
+      <body className="font-sans">
         <Script id="pwa-install-capture" strategy="beforeInteractive">{PWA_CAPTURE_SCRIPT}</Script>
         {children}
         <Toaster />

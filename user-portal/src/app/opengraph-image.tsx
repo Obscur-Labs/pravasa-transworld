@@ -16,7 +16,7 @@ export default function OgImage() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'linear-gradient(135deg, #061E27 0%, #0B2E3D 55%, #165874 100%)',
+          background: 'linear-gradient(135deg, #0B0B0D 0%, #17171A 55%, #2446FF 100%)',
           fontFamily: 'sans-serif',
           position: 'relative',
           overflow: 'hidden',
@@ -37,8 +37,8 @@ export default function OgImage() {
             width: 80,
             height: 80,
             borderRadius: 20,
-            background: 'rgba(159,116,55,0.22)',
-            border: '1px solid rgba(159,116,55,0.55)',
+            background: 'rgba(36,70,255,0.22)',
+            border: '1px solid rgba(36,70,255,0.55)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -83,12 +83,12 @@ export default function OgImage() {
               key={text}
               style={{
                 padding: '10px 24px',
-                background: 'rgba(159,116,55,0.18)',
+                background: 'rgba(36,70,255,0.18)',
                 borderRadius: 100,
                 color: '#DFC29A',
                 fontSize: 20,
                 fontWeight: 600,
-                border: '1px solid rgba(159,116,55,0.45)',
+                border: '1px solid rgba(36,70,255,0.45)',
               }}
             >
               {text}

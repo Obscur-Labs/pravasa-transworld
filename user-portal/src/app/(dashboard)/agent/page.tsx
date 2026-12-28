@@ -30,7 +30,7 @@ export default function AgentAccountPage() {
 
   return (
     <div className="page-container">
-      <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2"><Briefcase className="w-6 h-6 text-gold-600" />Agent Account</h1>
+      <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2"><Briefcase className="w-6 h-6 text-brand-600" />Agent Account</h1>
       <p className="text-sm text-slate-500 mt-1">{data?.agentCode ? `${data.agentCode} · ` : ''}Payment terms: {data ? `${data.paymentTermsDays} days` : '...'}</p>
       {data?.paused && <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">Your credit is paused. Please contact us to resume billing orders to credit.</p>}
 

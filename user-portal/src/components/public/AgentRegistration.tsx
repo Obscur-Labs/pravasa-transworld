@@ -77,7 +77,7 @@ export default function AgentRegistration() {
         <span>I agree to be contacted about the B2B programme and accept the <Link href="/terms" className="underline">terms</Link>.</span>
       </label>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <button type="submit" disabled={sending} className="w-full h-12 rounded-lg bg-brand-950 text-white font-bold hover:bg-brand-900 disabled:opacity-60 inline-flex items-center justify-center gap-2">
+      <button type="submit" disabled={sending} className="btn-key w-full">
         {sending && <Loader2 className="w-4 h-4 animate-spin" />}Submit
       </button>
     </form>
