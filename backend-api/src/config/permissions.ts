@@ -12,6 +12,7 @@ export const ADMIN_MODULES = [
   { key: 'reports', label: 'Reports', viewOnly: true },
   { key: 'applications', label: 'Applications' },
   { key: 'payments', label: 'Payments' },
+  { key: 'chat', label: 'Chat' },
   { key: 'countries', label: 'Countries & Visas' },
   { key: 'customers', label: 'Customers' },
   { key: 'promoCodes', label: 'Promo Codes' },

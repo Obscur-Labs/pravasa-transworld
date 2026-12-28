@@ -4,7 +4,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, Upload, Download, Loader2, CheckCircle2, XCircle,
-  Clock, FileText, PlusCircle, Archive, ChevronDown, X, PencilLine, AlertTriangle, Package,
+  Clock, FileText, PlusCircle, Archive, ChevronDown, X, PencilLine, AlertTriangle, Package, MessageCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -297,9 +297,10 @@ export default function ApplicationDetailPage() {
 
   return (
     <div className="page-container">
-      <Link href="/applications" className="mb-4 inline-flex min-h-[44px] items-center gap-2 font-semibold">
-        <ArrowLeft className="h-4 w-4" aria-hidden />My applications
-      </Link>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6">
+        <Link href="/applications" className="inline-flex min-h-[44px] items-center gap-2 font-semibold"><ArrowLeft className="h-4 w-4" aria-hidden />My applications</Link>
+        <Link href="/chat" className="inline-flex min-h-[44px] items-center gap-2 font-semibold underline underline-offset-4"><MessageCircle className="h-4 w-4" aria-hidden />Ask us in the chat</Link>
+      </div>
 
       <section className="rounded-[26px] bg-brand-950 bg-cover bg-center px-6 pb-24 pt-8 text-white sm:px-10 sm:pt-10"
         style={{ backgroundImage: "linear-gradient(90deg, rgb(11 11 13 / .92), rgb(11 11 13 / .45)), url('/photos/site-1.jpg')" }}>

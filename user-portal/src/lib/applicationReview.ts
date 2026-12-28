@@ -98,13 +98,23 @@ export function buildReviewRows(
     .filter((d) => appliesTo(d.applicantType, trType));
 
   // A conditional upload only counts as missing when this traveller's answer asked for it.
-  const ruleMet = (doc: DocumentRequirement) => {
+  const ruleMet = (doc: DocumentRequirement, who = traveler) => {
     const rule = doc.showWhen;
     if (!rule?.field || !rule.values?.length) return true;
     const trigger = (application.visaType?.formFields || []).find((f) => f.fieldName === rule.field);
     if (!trigger) return true;
-    const answer = travAnswers.find((a) => norm(a.label) === norm(trigger.label || trigger.fieldName))?.value;
-    return !!answer && rule.values.includes(answer);
+    const answer = Object.entries(application.formResponses || {})
+      .find(([k]) => travelerOf(k) === who && norm(stripTraveler(k)) === norm(trigger.label || trigger.fieldName))?.[1];
+    return !!answer && rule.values.includes(String(answer));
+  };
+
+  // One file does for the whole group: nobody misses it once somebody sent it, and only the
+  // first traveller it applies to is asked.
+  const askedElsewhere = (doc: DocumentRequirement) => {
+    if (!doc.shared) return false;
+    const sent = documents.some((d) => norm(stripTraveler(d.requirementName)) === norm(doc.name));
+    const first = travelerTabs(application, documents).find((t) => appliesTo(doc.applicantType, t.toLowerCase().startsWith('child') ? 'child' : 'adult') && ruleMet(doc, t));
+    return sent || (!!first && first !== traveler);
   };
 
   const usedDocs = new Set<string>();
@@ -125,7 +135,7 @@ export function buildReviewRows(
         usedDocs.add(d._id);
         rows.push({ kind: 'doc', id: d._id, label: stripTraveler(d.requirementName), doc: d });
       }
-      if (matches.length === 0 && item.doc.required && ruleMet(item.doc)) {
+      if (matches.length === 0 && item.doc.required && ruleMet(item.doc) && !askedElsewhere(item.doc)) {
         rows.push({
           kind: 'missing',
           id: `missing:${item.doc.name}`,

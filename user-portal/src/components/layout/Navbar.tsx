@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 const NAV_LINKS = [
   { href: '/countries', label: 'Countries' },
+  { href: '/group', label: 'Group visa' },
   { href: '/arrival-cards', label: 'Arrival cards' },
   { href: '/b2b-agents', label: 'Agents' },
   { href: '/testimonials', label: 'Reviews' },

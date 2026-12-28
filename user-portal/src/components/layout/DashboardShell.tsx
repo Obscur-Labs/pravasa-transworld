@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
-import { BottomTabs, HeaderLinks, NAV_ITEMS, useNavItems } from '@/components/layout/DashboardNav';
+import { BottomTabs, ChatButton, HeaderLinks, NAV_ITEMS, useNavItems } from '@/components/layout/DashboardNav';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/auth.store';
 import { SocketProvider } from '@/components/providers/SocketProvider';
@@ -22,13 +22,15 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   const [kycStatus, setKycStatus] = useState<KYCStatus | null>(null);
   const [showKYC, setShowKYC]     = useState(false);
+  // Asking a question never needs papers.
+  const inChat = usePathname() === '/chat';
 
   useEffect(() => {
     if (_hasHydrated && !isAuthenticated) router.push('/login');
   }, [isAuthenticated, _hasHydrated, router]);
 
   useEffect(() => {
-    if (!_hasHydrated || !isAuthenticated) return;
+    if (!_hasHydrated || !isAuthenticated || inChat) return;
     getVaultDocuments()
       .then((r) => {
         const docs: { type: string; label: string }[] = r.data.data ?? [];
@@ -41,7 +43,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         if (!status.aadharFront || !status.aadharBack || !status.pan) setShowKYC(true);
       })
       .catch(() => {});
-  }, [_hasHydrated, isAuthenticated]);
+  }, [_hasHydrated, isAuthenticated, inChat]);
 
   // Same header height as the real page, so nothing shifts once the saved login is read.
   if (!_hasHydrated) {
@@ -69,7 +71,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <BottomTabs />
       </div>
 
-      {showKYC && kycStatus && (
+      {showKYC && kycStatus && !inChat && (
         <KYCModal initialStatus={kycStatus} onComplete={() => setShowKYC(false)} />
       )}
     </SocketProvider>
@@ -86,6 +88,7 @@ function SignedInHeader() {
         </Link>
         <HeaderLinks items={items} />
         <Button asChild className="ml-1 hidden sm:inline-flex"><Link href="/apply"><Plus className="h-4 w-4" aria-hidden />Apply</Link></Button>
+        <ChatButton />
         <NotificationDropdown />
         <UserMenu links={items.filter((i) => i !== NAV_ITEMS[0])} />
       </div>

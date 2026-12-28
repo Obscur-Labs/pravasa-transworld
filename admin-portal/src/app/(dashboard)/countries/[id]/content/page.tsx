@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
 import { getCountries, updateCountry, updateCountryWebContent, uploadCountryImage, removeCountryImage } from '@/lib/api';
+import { GuideEditor } from '@/components/shared/guide-editor';
 import { AiGenerateButton, type AiPurpose } from '@/components/shared/ai-generate-button';
 import type { Country, CountryWebContent, CountryFaq } from '@/types';
 import { Textarea } from '@/components/ui/textarea';
@@ -534,6 +535,8 @@ export default function CountryContentPage() {
               Save Content
             </Button>
           </div>
+
+          <GuideEditor countryId={id} />
         </div>
 
         {/* RIGHT: Page map */}

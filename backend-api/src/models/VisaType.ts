@@ -54,6 +54,8 @@ export interface IDocumentRequirement {
   /** Allowed kinds (pdf, jpg, png, doc) and size; empty means the site defaults. */
   fileTypes?: string[];
   maxSizeMb?: number;
+  /** One file is enough for a whole group, e.g. a travel plan; the first traveller sends it. */
+  shared?: boolean;
 }
 
 export interface IDocumentShowWhen {
@@ -178,6 +180,7 @@ export const DocumentRequirementSchema = new Schema<IDocumentRequirement>({
   sampleUrl: { type: String, default: '' },
   fileTypes: { type: [String], default: undefined },
   maxSizeMb: { type: Number, min: 1, max: 10 },
+  shared: { type: Boolean, default: false },
 });
 
 export const VisaTermSchema = new Schema<IVisaTerm>({

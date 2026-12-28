@@ -18,6 +18,7 @@ const MODULE_OF: Record<AdminNotificationType, ModuleKey | null> = {
   payment_submitted: 'payments',
   payment_reminder: 'payments',
   payment_failed: 'payments',
+  chat_message: 'chat',
   mention: null,
   general: null,
 };
@@ -27,6 +28,7 @@ export const MUTABLE_CATEGORIES: Record<string, AdminNotificationType[]> = {
   applications: ['new_application', 'status_update', 'courier_shipped'],
   payments: ['payment_received', 'payment_submitted', 'payment_reminder', 'payment_failed'],
   inquiries: ['new_lead'],
+  chat: ['chat_message'],
   general: ['general'],
 };
 

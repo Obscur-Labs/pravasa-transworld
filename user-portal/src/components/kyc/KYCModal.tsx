@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
   ShieldCheck, Upload, CheckCircle2, ArrowRight, ArrowLeft,
@@ -295,6 +296,7 @@ export default function KYCModal({ initialStatus, onComplete }: Props) {
             <Lock className="w-3 h-3 mt-0.5 shrink-0" />
             Stored privately in your document vault and only used to pre-fill your visa applications.
           </p>
+          <p className="mt-3 text-center text-sm text-slate-500">A question first? <Link href="/chat" className="font-semibold text-slate-900 underline underline-offset-4">Ask us in the chat</Link></p>
         </div>
       </div>
     </div>

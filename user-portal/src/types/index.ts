@@ -38,6 +38,13 @@ export interface CountryWebContent {
   faqs?: CountryFaq[];
 }
 
+/** Rules, places and questions on a country's page. */
+export interface CountryGuide {
+  rules: { title: string; text: string }[];
+  places: { title: string; list: { code: string; name: string }[]; note: string };
+  faqs: CountryFaq[];
+}
+
 export interface Country {
   _id: string;
   name: string;
@@ -162,6 +169,8 @@ export interface DocumentRequirement {
   sampleUrl?: string;
   fileTypes?: string[];
   maxSizeMb?: number;
+  /** One file is enough for the whole group; the first traveller sends it. */
+  shared?: boolean;
 }
 
 /** Whether a conditional upload applies, given how the traveller answered its trigger question. */

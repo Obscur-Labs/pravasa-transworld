@@ -421,6 +421,10 @@ export function ApplicationFormBuilder({ fields, docs, onChange }: ApplicationFo
                     <input type="checkbox" checked={item.doc.required} onChange={(e) => updateDoc(i, 'required', e.target.checked)} className="rounded" />
                     Required
                   </label>
+                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
+                    <input type="checkbox" checked={!!item.doc.shared} onChange={(e) => updateDoc(i, 'shared', e.target.checked)} className="rounded" />
+                    One for the whole group
+                  </label>
                   <ApplicantTypeSelector value={item.doc.applicantType} onChange={(v) => updateDoc(i, 'applicantType', v)} />
                   {isOcrDocType(item.doc.docType || 'custom') && (
                     <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer" title="Run OCR to auto-extract details when the applicant uploads this document">

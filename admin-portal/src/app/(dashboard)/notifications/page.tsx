@@ -44,6 +44,7 @@ const CATEGORY_LABELS: Record<string, { label: string; hint: string }> = {
   applications: { label: 'Applications', hint: 'New applications, status changes, courier updates' },
   payments: { label: 'Payments', hint: 'Payments submitted, verified, reminders' },
   inquiries: { label: 'Inquiries', hint: 'Contact messages and service requests' },
+  chat: { label: 'Chat', hint: 'Customers writing in the chat' },
   general: { label: 'Other', hint: 'Extra documents uploaded, broken family links' },
 };
 
@@ -201,6 +202,7 @@ export default function AdminNotificationsPage() {
                         <p className="text-sm text-muted-foreground mt-0.5">{n.message}</p>
                         <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
                           <span title={formatDateTimeIST(n.createdAt)}>{timeAgo(n.createdAt)}</span>
+                          {n.type === 'chat_message' && <Link href="/chat" onClick={(e) => e.stopPropagation()} className="font-medium text-primary hover:underline">Open chat</Link>}
                           {n.application && (
                             <Link
                               href={`/applications/${n.application}`}

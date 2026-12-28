@@ -10,7 +10,8 @@ import * as profile from '../controllers/user/profile.controller';
 import * as promos from '../controllers/user/promoCodes.controller';
 import * as drafts from '../controllers/user/drafts.controller';
 import * as parentLink from '../controllers/user/parentLink.controller';
-import { parentLookupLimiter } from '../middleware/rateLimiter';
+import * as chat from '../controllers/user/chat.controller';
+import { chatFileLimiter, chatTextLimiter, parentLookupLimiter } from '../middleware/rateLimiter';
 
 const router = asyncRouter();
 router.use(protect);
@@ -30,6 +31,15 @@ router.get('/dashboard', apps.getDashboard);
 router.get('/parent-applications', parentLink.listParentCandidates);
 router.post('/parent-applications/lookup', parentLookupLimiter, parentLink.lookupParent);
 router.post('/parent-applications/verify', parentLookupLimiter, parentLink.verifyParent);
+
+// Chat with the team
+router.route('/chat').get(chat.getChat).post(chatTextLimiter, chat.sendChat);
+router.get('/chat/news', chat.getChatNews);
+router.post('/chat/seen', chat.markChatSeen);
+router.post('/chat/files', chatFileLimiter, uploadApplicationDoc.single('file'), chat.sendChatFile);
+router.get('/chat/files/:id', chat.getChatFile);
+
+router.get('/passports', apps.getEndingPassports);
 
 // Applications
 router.get('/applications', apps.getApplications);

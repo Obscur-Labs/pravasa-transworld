@@ -102,6 +102,8 @@ export interface DocumentRequirement {
   sampleUrl?: string;
   fileTypes?: DocFileType[];
   maxSizeMb?: number;
+  /** One file is enough for the whole group; the first traveller sends it. */
+  shared?: boolean;
 }
 
 export type DocFileType = 'pdf' | 'jpg' | 'png' | 'doc';
@@ -804,6 +806,34 @@ export interface LoginEvent {
   ip: string;
   userAgent: string;
   createdAt: string;
+}
+
+/** A customer in the chat list: newest message, what waits for an answer, and their trips. */
+export interface ChatCustomer {
+  _id: string;
+  name: string;
+  email: string;
+  phone: string;
+  last: { text: string; by: string; at: string } | null;
+  ask: { text: string; at: string } | null;
+  trips: { _id: string; referenceId: string; status: ApplicationStatus; country: string }[];
+}
+
+export interface EndingPassport {
+  id: string;
+  name: string;
+  expires: string;
+  state: 'ended' | 'short' | 'soon';
+  trip: { _id: string; referenceId: string; country: string; travelDate: string; needed: string } | null;
+  remindedAt: string | null;
+  customer: { _id: string; name: string; phone: string };
+}
+
+/** Rules, places and questions on a country's page. */
+export interface CountryGuide {
+  rules: { title: string; text: string }[];
+  places: { title: string; list: { code: string; name: string }[]; note: string };
+  faqs: CountryFaq[];
 }
 
 export interface AdminNotification {

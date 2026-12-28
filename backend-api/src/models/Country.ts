@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import type { Guide } from '../utils/guide';
 
 export interface ICountryFaq {
   question: string;
@@ -26,6 +27,8 @@ export interface ICountry extends Document {
   slug: string;
   images: string[];
   webContent: ICountryWebContent;
+  /** Parts of the guide written by staff; a missing part shows the ready text (utils/guide.ts). */
+  guide?: Partial<Guide>;
 }
 
 function slugify(text: string): string {
@@ -55,6 +58,7 @@ const CountrySchema = new Schema<ICountry>(
         },
       ],
     },
+    guide: { type: Schema.Types.Mixed, default: undefined },
   },
   { timestamps: true }
 );

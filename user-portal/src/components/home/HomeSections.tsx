@@ -123,6 +123,14 @@ export default function HomeSections() {
         </div>
       </section>
 
+      <section className="mt-16 flex flex-wrap items-center justify-between gap-6 rounded-[26px] bg-brand-950 p-6 text-white sm:mt-20 sm:p-11">
+        <div>
+          <h2 className={H2}>Going together?</h2>
+          <p className="mt-3 text-lg text-white/80">One person applies for the whole family or group.</p>
+        </div>
+        <Link href="/group" className="btn-key">Start a group visa<ArrowRight className="h-5 w-5" aria-hidden /></Link>
+      </section>
+
       <section className="pt-16 sm:pt-20">
         <h2 className={H2}>The rest of your trip</h2>
         <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">

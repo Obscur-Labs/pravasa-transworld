@@ -4,6 +4,8 @@ import Country from '../../models/Country';
 import { sendSuccess, sendError } from '../../utils/response';
 import { moveToTrash } from '../../utils/trash';
 import { diffFields, logActivity } from '../../utils/activityLog';
+import VisaType from '../../models/VisaType';
+import { GuidePart, guideOf, isGuideError, readPart } from '../../utils/guide';
 import { uploadToCloudinary, deleteFromCloudinary } from '../../services/cloudinary.service';
 
 export const getCountries = async (_req: AdminRequest, res: Response): Promise<void> => {
@@ -68,6 +70,35 @@ export const updateWebContent = async (req: AdminRequest, res: Response): Promis
   );
   if (!country) { sendError(res, 'Country not found', 404); return; }
   sendSuccess(res, country, 'Country web content updated');
+};
+
+const visasOf = (country: unknown) => VisaType.find({ country, isActive: true }).sort({ order: 1, name: 1 }).lean();
+
+/** The ready guide of a country next to the parts staff wrote themselves. */
+export const getGuide = async (req: AdminRequest, res: Response): Promise<void> => {
+  const country = await Country.findById(req.params.id).lean();
+  if (!country) { sendError(res, 'Country not found', 404); return; }
+  sendSuccess(res, { ready: guideOf(country, await visasOf(country._id)), own: country.guide || {} });
+};
+
+/** Saves one part, or goes back to the ready text when it is null. */
+export const updateGuide = async (req: AdminRequest, res: Response): Promise<void> => {
+  const part = req.params.part as GuidePart;
+  if (!Object.keys(readPart).includes(part)) { sendError(res, 'Nothing to change', 404); return; }
+  const value = req.body?.value ?? null;
+  try {
+    const country = await Country.findByIdAndUpdate(
+      req.params.id,
+      value === null ? { $unset: { [`guide.${part}`]: '' } } : { $set: { [`guide.${part}`]: readPart[part](value) } },
+      { new: true },
+    ).lean();
+    if (!country) { sendError(res, 'Country not found', 404); return; }
+    logActivity(req, 'update', 'Country guide', `${country.name}: ${part}`);
+    sendSuccess(res, { own: country.guide || {} }, 'Saved. Customers see it now.');
+  } catch (err) {
+    if (isGuideError(err)) { sendError(res, err.message); return; }
+    throw err;
+  }
 };
 
 export const uploadCountryImage = async (req: AdminRequest, res: Response): Promise<void> => {

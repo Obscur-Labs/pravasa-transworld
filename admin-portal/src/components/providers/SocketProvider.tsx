@@ -28,6 +28,8 @@ interface NotificationContextType {
   deleteAllNotifications: () => Promise<void>;
   /** Goes up whenever the payment verification queue changes, so pages know to refetch. */
   paymentsVersion: number;
+  /** Goes up when something was written in any chat. */
+  chatVersion: number;
 }
 
 const SocketContext = createContext<NotificationContextType>({
@@ -41,6 +43,7 @@ const SocketContext = createContext<NotificationContextType>({
   deleteNotification: async () => {},
   deleteAllNotifications: async () => {},
   paymentsVersion: 0,
+  chatVersion: 0,
 });
 
 export const useSocket = () => useContext(SocketContext);
@@ -51,6 +54,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
   const [paymentsVersion, setPaymentsVersion] = useState(0);
+  const [chatVersion, setChatVersion] = useState(0);
   const token = useAdminAuthStore((s) => s.token);
   const isAuthenticated = useAdminAuthStore((s) => s.isAuthenticated);
 
@@ -119,6 +123,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     // Another admin verified or rejected a payment.
     socket.on('payments_changed', () => { setPaymentsVersion((v) => v + 1); useBadgesStore.getState().refresh(); });
 
+    socket.on('chat_changed', () => { setChatVersion((v) => v + 1); useBadgesStore.getState().refresh(); });
+
     // Sockets don't run on every host (e.g. serverless), so the counts also poll slowly.
     useBadgesStore.getState().refresh();
     const poll = setInterval(() => useBadgesStore.getState().refresh(), 2 * 60 * 1000);
@@ -128,7 +134,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <SocketContext.Provider
-      value={{ notifications, unreadCount, loading, hasMore, loadMore, markAsRead, markAllAsRead, deleteNotification, deleteAllNotifications, paymentsVersion }}
+      value={{ notifications, unreadCount, loading, hasMore, loadMore, markAsRead, markAllAsRead, deleteNotification, deleteAllNotifications, paymentsVersion, chatVersion }}
     >
       {children}
     </SocketContext.Provider>

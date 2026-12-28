@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, CheckCircle2, XCircle, Clock, Loader2, ExternalLink, Download, Trash2,
-  FileText, PencilLine, AlertTriangle, Package, Mail, Paperclip, Users, Link2,
+  FileText, PencilLine, AlertTriangle, MessageCircle, Package, Mail, Paperclip, Users, Link2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,7 @@ import { EmbassyMailDialog } from '@/components/shared/embassy-mail-dialog';
 import { MoneyCard } from '@/components/applications/money-card';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { buildReviewRows, generalAnswers, travelerOf, travelerTabs } from '@/lib/applicationReview';
+import { usePermissions } from '@/lib/usePermissions';
 import type { Application, ApplicationStatus, Document, EmbassyMail, LinkedChild, LinkedParent, Money, Payment, VisaFile } from '@/types';
 import { AdditionalDocsPanel, DispatchPanel, ParentLinkCard, VfsPanel } from '@/components/applications/processing-panels';
 import { NotesCard } from '@/components/applications/notes-card';
@@ -50,6 +51,7 @@ const QUICK_REJECT_REASONS = [
 ];
 
 export default function AdminApplicationDetailPage() {
+  const canChat = usePermissions().can('chat');
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [application, setApplication] = useState<Application | null>(null);
@@ -332,8 +334,11 @@ export default function AdminApplicationDetailPage() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Application Review</h1>
           <p className="text-xs text-muted-foreground">Application No. <span className="font-mono text-muted-foreground/80">{application.referenceId}</span></p>
         </div>
+        {canChat && application.user && (
+          <Button asChild variant="outline" className="ml-auto"><Link href={`/chat?user=${application.user._id}`}><MessageCircle className="w-4 h-4 mr-2" /> Chat</Link></Button>
+        )}
         <Button variant="outline" onClick={() => setConfirmTrash(true)}
-          className="ml-auto text-destructive border-destructive/20 hover:bg-destructive/10">
+          className={`${canChat ? '' : 'ml-auto '}text-destructive border-destructive/20 hover:bg-destructive/10`}>
           <Trash2 className="w-4 h-4 mr-2" /> Move to Trash
         </Button>
       </div>
