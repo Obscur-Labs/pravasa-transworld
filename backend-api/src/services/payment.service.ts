@@ -47,7 +47,7 @@ export const availableMethods = (config: IPaymentConfig): PaymentMethodChoice[] 
   ...(isBankConfigured(config) ? ['bank_transfer' as const] : []),
 ];
 
-export const METHOD_LABELS: Record<string, string> = { upi: 'UPI', bank_transfer: 'Bank transfer', cash: 'Cash', manual_override: 'Manual', online: 'Card (legacy)' };
+export const METHOD_LABELS: Record<string, string> = { upi: 'UPI', bank_transfer: 'Bank transfer', cash: 'Cash', manual_override: 'Manual', online: 'Card (legacy)', credit: 'Agent credit', card: 'Card', cheque: 'Cheque' };
 
 /** The confirmations exactly as the customer sees them. */
 export const renderPaymentTerms = (config: IPaymentConfig): string[] =>
@@ -72,17 +72,62 @@ export function buildUpiLink(config: IPaymentConfig, amount: number, note: strin
   return `upi://pay?${params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
 }
 
-export async function hasCompletedPayment(applicationId: unknown): Promise<boolean> {
-  return !!(await Payment.exists({ application: applicationId, status: 'completed' }));
+export const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const round = (n: number) => Math.round(n * 100) / 100;
+
+type Priced = Pick<IApplication, '_id' | 'status' | 'paymentAmount' | 'discount' | 'startedUnpaid'>;
+
+export interface Money {
+  /** Full price with GST, before any discount. */
+  price: number;
+  discount: number;
+  promo: number;
+  total: number;
+  paid: number;
+  returned: number;
+  due: number;
+  /** Paid above the price, to give back. */
+  extra: number;
 }
 
-/**
- * Whether money is still owed. Past the embassy step this trusts only the flag staff set
- * when they went on unpaid: older applications there were paid before payments were recorded.
- */
-export async function isUnpaid(app: Pick<IApplication, '_id' | 'status' | 'paymentAmount' | 'startedUnpaid'>): Promise<boolean> {
-  if (!(app.paymentAmount > 0) || !(PRE_PAYMENT_STAGES.includes(app.status) || app.startedUnpaid)) return false;
-  return !(await hasCompletedPayment(app._id));
+/** The money of one application, from the sums of its completed payments. */
+export function moneyFrom(app: Priced, sums?: { paid: number; net: number; promo: number }): Money {
+  const { paid = 0, net = 0, promo = 0 } = sums || {};
+  const price = app.paymentAmount || 0;
+  const discount = app.discount || 0;
+  const total = Math.max(0, round(price - discount - promo));
+  const returned = round(paid - net);
+  // Past the embassy step only the flag counts: older applications there were paid before
+  // payments were recorded. Returned money is never asked for again.
+  const open = PRE_PAYMENT_STAGES.includes(app.status) || app.startedUnpaid;
+  return {
+    price, discount, promo, total, paid: round(paid), returned,
+    due: open ? Math.max(0, round(total - paid)) : 0,
+    extra: Math.max(0, round(paid - returned - total)),
+  };
+}
+
+export async function moneyOf(app: Priced): Promise<Money> {
+  const [sums] = await Payment.aggregate([
+    { $match: { application: app._id, status: 'completed' } },
+    { $group: { _id: null, paid: { $sum: { $max: ['$amount', 0] } }, net: { $sum: '$amount' }, promo: { $sum: '$discountApplied' } } },
+  ]);
+  return moneyFrom(app, sums);
+}
+
+export const isUnpaid = async (app: Priced): Promise<boolean> => (await moneyOf(app)).due > 0;
+
+/** After any change to the money: moves the application on when it is all paid, or reopens the payment. */
+export async function settle(applicationId: unknown): Promise<Money> {
+  const app = await Application.findByIdAndUpdate(applicationId, { $inc: { moneyVersion: 1 } }, { new: true });
+  if (!app) throw new Error('Application not found');
+  const { total, paid } = await moneyOf(app);
+  if (total > paid) {
+    if (app.status === 'payment_completed') app.status = 'payment_pending';
+    else if (!PRE_PAYMENT_STAGES.includes(app.status)) app.startedUnpaid = true;
+  } else if (AWAITING_PAYMENT_STAGES.includes(app.status)) app.status = 'payment_completed';
+  if (app.isModified()) await app.save();
+  return moneyOf(app);
 }
 
 export async function notifyUser(userId: unknown, notif: { title: string; message: string; type: string; application: unknown }) {
@@ -128,7 +173,8 @@ export async function approvePayment(
         verifiedBy: admin._id,
         verifiedByName: admin.name,
         ...(note ? { adminNote: note } : {}),
-        ...(received.amount != null ? { receivedAmount: received.amount } : {}),
+        // What really came is what counts; the rest stays to pay.
+        ...(received.amount != null ? { receivedAmount: received.amount, amount: received.amount } : {}),
         ...(received.bankCreditDate ? { bankCreditDate: received.bankCreditDate } : {}),
       },
     },
@@ -139,11 +185,7 @@ export async function approvePayment(
 
   const application = await Application.findById(payment.application);
   if (!application) return payment;
-  // An application that already moved on keeps its place.
-  if (AWAITING_PAYMENT_STAGES.includes(application.status)) {
-    application.status = 'payment_completed';
-    await application.save();
-  }
+  const { due } = await settle(application._id);
 
   const user = await User.findById(payment.user).select('name email');
 
@@ -166,13 +208,13 @@ export async function approvePayment(
 
   await notifyUser(payment.user, {
     title: 'Payment Verified',
-    message: `Your payment of ₹${payment.amount.toLocaleString('en-IN')} for application ${application.referenceId} has been verified. Thank you.`,
+    message: `We received your payment of ${rupees(payment.amount)} for application ${application.referenceId}. ${due > 0 ? `${rupees(due)} is left to pay.` : 'Everything is paid. Thank you.'}`,
     type: 'status_update',
     application: application._id,
   });
 
   if (user) {
-    sendPaymentReviewEmail(user.email, user.name, application.referenceId, String(application._id), { verified: true, amount: payment.amount })
+    sendPaymentReviewEmail(user.email, user.name, application.referenceId, String(application._id), { verified: true, amount: payment.amount, left: due })
       .catch((err) => console.error('Payment verified email failed', err));
   }
 

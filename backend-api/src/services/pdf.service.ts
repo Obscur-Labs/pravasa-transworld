@@ -38,6 +38,12 @@ export interface ReceiptData {
   childVfs: number;
   childFee: number;
   gstAmount: number;   // 18% GST snapshot (0 = legacy application, GST not added on top)
+  /** Staff discount, promo discounts and the account before and after this payment. */
+  staffDiscount?: number;
+  promoDiscount?: number;
+  paidBefore?: number;
+  returnedBefore?: number;
+  left?: number;
   accountType: 'individual' | 'corporate';
   clientGstin?: string;
   passportNumber?: string;
@@ -94,6 +100,9 @@ export async function generateReceiptPDF(data: ReceiptData): Promise<Buffer> {
 async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorporate: boolean, company: CompanyInfo) {
   const BRAND = company.brandPrimary || '#0B2E3D';
   const receiptNo = data.receiptNumber || `VF-RCP-${String(data.payment._id).slice(-8).toUpperCase()}`;
+  const refund = data.payment.amount < 0;
+  const { staffDiscount = 0, paidBefore = 0, returnedBefore = 0, left = 0 } = data;
+  const invoice = isCorporate && !refund && left <= 0;
   const paidDate = data.payment.paidAt ? new Date(data.payment.paidAt) : new Date();
 
   // ── Header: logo + company block ──────────────────────────────────────────
@@ -110,10 +119,14 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   if (!logoDrawn) {
     doc.roundedRect(MARGIN, 40, 60, 60, 8).fill(BRAND);
     doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(24)
-      .text((company.companyName || 'P').trim().charAt(0).toUpperCase(), MARGIN, 62, { width: 60, align: 'center' });
+      .text('P', MARGIN, 62, { width: 60, align: 'center' });
   }
 
-  doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(14).text(company.companyName || 'Pravasa Transworld', MARGIN + 110, 42, { width: PAGE_RIGHT - MARGIN - 110, align: 'right' });
+  // Pravasa Transworld is the product; the company in the settings is the seller.
+  const branded = /pravasa/i.test(company.companyName);
+  const headline = { width: PAGE_RIGHT - MARGIN - 110, align: 'right' as const };
+  doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(14).text(branded ? company.companyName : 'Pravasa Transworld', MARGIN + 110, 42, headline);
+  if (!branded && company.companyName) doc.fontSize(9).text(`A product of ${company.companyName}`, MARGIN + 110, doc.y, headline);
   doc.fillColor('#b91c1c').font('Helvetica').fontSize(8);
   const addrLines = [company.addressLine1, company.addressLine2].filter(Boolean);
   addrLines.forEach((line) => doc.text(line as string, MARGIN + 110, doc.y, { width: PAGE_RIGHT - MARGIN - 110, align: 'right' }));
@@ -127,8 +140,8 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
 
   // ── Title ──────────────────────────────────────────────────────────────────
   doc.fillColor('#061E27').font('Helvetica-Bold').fontSize(16)
-    .text(isCorporate ? 'TAX INVOICE' : 'PAYMENT RECEIPT', MARGIN, doc.y, { width: PAGE_RIGHT - MARGIN, align: 'center' });
-  if (isCorporate) {
+    .text(refund ? 'REFUND RECEIPT' : invoice ? 'TAX INVOICE' : 'PAYMENT RECEIPT', MARGIN, doc.y, { width: PAGE_RIGHT - MARGIN, align: 'center' });
+  if (invoice) {
     doc.fontSize(9).fillColor('#7c3aed').font('Helvetica-Oblique').text('Original For Recipient', MARGIN, doc.y - 2, { width: PAGE_RIGHT - MARGIN, align: 'right' });
   }
   doc.moveDown(0.8);
@@ -222,7 +235,7 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   }
 
   // ── Totals ────────────────────────────────────────────────────────────────
-  const discount = data.payment.discountApplied || 0;
+  const discount = data.promoDiscount ?? data.payment.discountApplied ?? 0;
   const netTotal = data.payment.amount;
 
   y += 6;
@@ -246,7 +259,16 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
     totalRow(`Discount${code ? ` (${code})` : ''}`, `-${inr(discount)}`);
   }
 
-  if (data.gstAmount <= 0 && isCorporate) {
+  if (staffDiscount > 0) totalRow('Special Discount', `-${inr(staffDiscount)}`);
+
+  const inParts = refund || paidBefore > 0 || left > 0;
+  if (inParts) {
+    totalRow('Total Price', inr(grossSubtotal + data.gstAmount - discount - staffDiscount), true);
+    if (paidBefore > 0) totalRow('Paid Before', inr(paidBefore));
+    if (returnedBefore > 0) totalRow('Returned Before', inr(returnedBefore));
+  }
+
+  if (data.gstAmount <= 0 && invoice && !inParts) {
     // Legacy applications (created before GST-on-top): GST was treated as included in the total.
     const taxableValue = netTotal / (1 + GST_RATE);
     const gstAmount = netTotal - taxableValue;
@@ -259,10 +281,11 @@ async function renderReceipt(doc: PDFKit.PDFDocument, data: ReceiptData, isCorpo
   y += 4;
   doc.rect(MARGIN, y, PAGE_RIGHT - MARGIN, 22).fill('#e0f2fe');
   doc.fillColor('#061E27').font('Helvetica-Bold').fontSize(9)
-    .text(amountInWordsINR(netTotal), MARGIN + 8, y + 6, { width: 320 });
-  doc.fontSize(10).text('Net Total (INR)', COLS.desc.x, y + 6, { width: COLS.servCharges.x + COLS.servCharges.w - COLS.desc.x, align: 'right' });
-  doc.text(inr(netTotal), COLS.amount.x, y + 6, { width: COLS.amount.w - 6, align: 'right' });
+    .text(amountInWordsINR(Math.abs(netTotal)), MARGIN + 8, y + 6, { width: 320 });
+  doc.fontSize(10).text(refund ? 'Returned Now (INR)' : inParts ? 'Received Now (INR)' : 'Net Total (INR)', COLS.desc.x, y + 6, { width: COLS.servCharges.x + COLS.servCharges.w - COLS.desc.x, align: 'right' });
+  doc.text(inr(Math.abs(netTotal)), COLS.amount.x, y + 6, { width: COLS.amount.w - 6, align: 'right' });
   y += 22;
+  if (left > 0 && !refund) { y += 6; totalRow('Left To Pay', inr(left), true); }
 
   // ── Footer ────────────────────────────────────────────────────────────────
   doc.y = y + 30;

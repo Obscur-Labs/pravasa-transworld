@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Scale, XCircle } from 'lucide-react';
+import { CheckCircle2, Info, Loader2, Scale, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -31,7 +31,7 @@ interface Props {
 
 /**
  * Verify / reject one submitted payment. Verifying asks what reached the bank and when;
- * a short credit can't be verified and goes to the Mismatch tab instead.
+ * a short credit can be taken as a part payment or moved to the Mismatch tab.
  */
 export function PaymentReviewActions({ paymentId, amount, utr, receivedAmount, onDone, size = 'sm' }: Props) {
   const [verifyOpen, setVerifyOpen] = useState(false);
@@ -42,7 +42,7 @@ export function PaymentReviewActions({ paymentId, amount, utr, receivedAmount, o
   const [reason, setReason] = useState('');
 
   const receivedNum = Number(received);
-  const valid = received.trim() !== '' && Number.isFinite(receivedNum) && receivedNum >= 0;
+  const valid = received.trim() !== '' && Number.isFinite(receivedNum) && receivedNum > 0;
   const short = valid && receivedNum < amount;
 
   const run = async (fn: () => Promise<unknown>, ok: string, close: () => void) => {
@@ -62,7 +62,7 @@ export function PaymentReviewActions({ paymentId, amount, utr, receivedAmount, o
 
   const verify = () => run(
     () => approvePayment(paymentId, undefined, { receivedAmount: receivedNum, bankCreditDate: creditDate }),
-    'Payment verified. The customer was notified and documents review can start.',
+    'Payment verified. The customer was told.',
     () => setVerifyOpen(false),
   );
   const mismatch = () => run(
@@ -95,6 +95,7 @@ export function PaymentReviewActions({ paymentId, amount, utr, receivedAmount, o
               Find this credit{utr ? ` (UTR ${utr})` : ''} in the bank statement and enter what actually arrived.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-4 px-6 pb-6">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor={`recv-${paymentId}`}>Amount received (₹)</Label>
@@ -106,22 +107,22 @@ export function PaymentReviewActions({ paymentId, amount, utr, receivedAmount, o
             </div>
           </div>
           {short && (
-            <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-sm text-warning">
-              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-              {formatCurrency(amount - receivedNum)} short. Move it to Mismatch to follow up, or reject it so the customer pays again.
+            <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-sm text-foreground">
+              <Info className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
+              {formatCurrency(amount - receivedNum)} is missing. Take it as a part payment and the rest stays to pay, or move it to Mismatch to ask first.
             </p>
           )}
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => setVerifyOpen(false)}>Cancel</Button>
-            {short ? (
+            {short && (
               <Button variant="outline" onClick={mismatch} disabled={busy}>
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Scale className="w-4 h-4 mr-1.5" />Move to Mismatch</>}
               </Button>
-            ) : (
-              <Button className="bg-success text-success-foreground hover:bg-success/90" onClick={verify} disabled={busy || !valid || !creditDate}>
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Yes, payment received'}
-              </Button>
             )}
+              <Button className="bg-success text-success-foreground hover:bg-success/90" onClick={verify} disabled={busy || !valid || !creditDate}>
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : short ? `Take ${formatCurrency(receivedNum)}` : 'Yes, payment received'}
+              </Button>
+          </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -132,6 +133,7 @@ export function PaymentReviewActions({ paymentId, amount, utr, receivedAmount, o
             <DialogTitle>Reject this payment</DialogTitle>
             <DialogDescription>The customer sees this reason and can submit the payment again.</DialogDescription>
           </DialogHeader>
+          <div className="space-y-4 px-6 pb-6">
           <div className="flex flex-wrap gap-1.5">
             {QUICK_REASONS.map((r) => (
               <button
@@ -151,6 +153,7 @@ export function PaymentReviewActions({ paymentId, amount, utr, receivedAmount, o
               {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Reject Payment
             </Button>
+          </div>
           </div>
         </DialogContent>
       </Dialog>

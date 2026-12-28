@@ -32,8 +32,8 @@ export function StepList({ application }: { application: Application }) {
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 /** The one next job, with its button. */
-export function NextJob({ application, documents, unpaid, formUrl, visaUrl, busy, onForm, onVisa, onMove }: {
-  application: Application; documents: Document[]; unpaid: boolean; formUrl: string; visaUrl?: string; busy: boolean;
+export function NextJob({ application, documents, due, formUrl, visaUrl, busy, onForm, onVisa, onMove }: {
+  application: Application; documents: Document[]; due: number; formUrl: string; visaUrl?: string; busy: boolean;
   onForm: (file: File) => void; onVisa: (file: File) => void; onMove: (to: ApplicationStatus) => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
@@ -54,9 +54,9 @@ export function NextJob({ application, documents, unpaid, formUrl, visaUrl, busy
           <h2 className="mt-1 text-xl font-bold tracking-tight text-foreground">{job.task}</h2>
           <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{job.help}</p>
         </div>
-        {unpaid && (
+        {due > 0 && (
           <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />{formatCurrency(application.paymentAmount)} is not paid yet.
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />{formatCurrency(due)} is not paid yet.
           </p>
         )}
 

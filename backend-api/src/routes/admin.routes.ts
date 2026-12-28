@@ -26,6 +26,7 @@ import * as embassyMail from '../controllers/admin/embassyMail.controller';
 import * as profile from '../controllers/admin/profile.controller';
 import * as termPresets from '../controllers/admin/termPresets.controller';
 import * as payments from '../controllers/admin/payments.controller';
+import * as money from '../controllers/admin/money.controller';
 import * as ai from '../controllers/admin/ai.controller';
 import * as team from '../controllers/admin/team.controller';
 import * as badges from '../controllers/admin/badges.controller';
@@ -117,8 +118,9 @@ router.delete('/trash', requireSuperAdmin, trash.emptyTrash);
 router.put('/trash/:id/restore', trash.restoreTrashItem);
 router.delete('/trash/:id', requireSuperAdmin, trash.deleteTrashItem);
 
-// Applications. Recording a cash/manual payment is a payments action, so it's checked first.
-router.put('/applications/:id/manual-payment', requireModule('payments', { level: 'manage' }), apps.manualPaymentOverride);
+// Applications. Taking or returning money and discounts are payments actions, so they're checked first.
+router.post('/applications/:id/money', requireModule('payments', { level: 'manage' }), money.recordMoney);
+router.put('/applications/:id/discount', requireModule('payments', { level: 'manage' }), money.setDiscount);
 router.use('/applications', requireModule('applications'));
 router.get('/applications', apps.getApplications);
 router.get('/applications/assignees', apps.getAssignees);
@@ -154,11 +156,12 @@ router.post('/ai/generate', aiLimiter, ai.generateAiContent);
 
 // Payments
 router.use('/payments', requireModule('payments'));
-router.get('/payments', apps.getAdminPayments);
+router.get('/payments', money.getPaymentBook);
 router.get('/payments/pending', payments.getPendingPayments);
 router.put('/payments/:id/approve', payments.approveUpiPayment);
 router.put('/payments/:id/reject', payments.rejectUpiPayment);
 router.put('/payments/:id/mismatch', payments.flagPaymentMismatch);
+router.put('/payments/:id/cancel', money.cancelPayment);
 
 router.use('/payment-config', requireModule('paymentSettings'));
 router.route('/payment-config').get(payments.getPaymentConfig).put(payments.updatePaymentConfig);

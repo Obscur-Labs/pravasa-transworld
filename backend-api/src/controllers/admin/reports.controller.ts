@@ -5,6 +5,7 @@ import Application from '../../models/Application';
 import VisaFile from '../../models/VisaFile';
 import ReceiptConfig from '../../models/ReceiptConfig';
 import { logActivity } from '../../utils/activityLog';
+import { receiptNumberOf } from '../../utils/receiptData';
 import { sendSuccess } from '../../utils/response';
 
 /**
@@ -31,7 +32,7 @@ type PaidRow = {
   paidAt: Date;
   application: {
     _id: unknown; referenceId: string; adults: number; children: number;
-    adultBase: number; adultVfs: number; adultFee: number; childBase: number; childVfs: number; childFee: number; gstAmount: number;
+    adultBase: number; adultVfs: number; adultFee: number; childBase: number; childVfs: number; childFee: number; gstAmount: number; paymentAmount: number;
     country?: { name: string; flag: string } | null; visaType?: { name: string } | null;
   } | null;
   user: { _id: unknown; name: string; email: string; accountType?: string; corporateType?: string; gstNumber?: string } | null;
@@ -41,7 +42,7 @@ async function paidInRange(start: Date, end: Date): Promise<PaidRow[]> {
   return Payment.find({ status: 'completed', paidAt: { $gte: start, $lte: end } })
     .populate({
       path: 'application',
-      select: 'referenceId adults children adultBase adultVfs adultFee childBase childVfs childFee gstAmount country visaType',
+      select: 'referenceId adults children adultBase adultVfs adultFee childBase childVfs childFee gstAmount paymentAmount country visaType',
       populate: [{ path: 'country', select: 'name flag' }, { path: 'visaType', select: 'name' }],
     })
     .populate('user', 'name email accountType corporateType gstNumber')
@@ -49,19 +50,25 @@ async function paidInRange(start: Date, end: Date): Promise<PaidRow[]> {
     .lean() as unknown as Promise<PaidRow[]>;
 }
 
-/** The fee split of one payment: service fee (taxable), GST, and pass-through visa + VFS fees. */
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The fee split of one payment: service fee (taxable), GST, and pass-through visa + VFS fees.
+ * A part payment carries its share of each, and returned money takes its share back.
+ */
 function splitOf(p: PaidRow) {
   const a = p.application;
   if (!a) return { taxable: 0, gst: 0, passThrough: p.amount };
   const taxable = a.adults * (a.adultFee || 0) + a.children * (a.childFee || 0);
   const passThrough = a.adults * ((a.adultBase || 0) + (a.adultVfs || 0)) + a.children * ((a.childBase || 0) + (a.childVfs || 0));
-  return { taxable, gst: a.gstAmount || 0, passThrough };
+  const share = a.paymentAmount > 0 ? (p.amount + (p.discountApplied || 0)) / a.paymentAmount : 1;
+  return { taxable: round(taxable * share), gst: round((a.gstAmount || 0) * share), passThrough: round(passThrough * share) };
 }
 
 const addTo = (map: Map<string, { label: string; flag?: string; revenue: number; count: number }>, key: string, label: string, amount: number, flag?: string) => {
   const cur = map.get(key) ?? { label, flag, revenue: 0, count: 0 };
   cur.revenue += amount;
-  cur.count += 1;
+  if (amount > 0) cur.count += 1;
   map.set(key, cur);
 };
 
@@ -71,11 +78,12 @@ export const getRevenueReport = async (req: AdminRequest, res: Response): Promis
   const byCountry = new Map<string, { label: string; flag?: string; revenue: number; count: number }>();
   const byVisa = new Map<string, { label: string; revenue: number; count: number }>();
   const byDay = new Map<string, number>();
-  let revenue = 0; let taxable = 0; let gst = 0; let passThrough = 0; let discounts = 0;
+  let revenue = 0; let taxable = 0; let gst = 0; let passThrough = 0; let discounts = 0; let returned = 0;
 
   for (const p of rows) {
     const s = splitOf(p);
     revenue += p.amount;
+    returned += Math.max(0, -p.amount);
     taxable += s.taxable;
     gst += s.gst;
     passThrough += s.passThrough;
@@ -88,6 +96,9 @@ export const getRevenueReport = async (req: AdminRequest, res: Response): Promis
     byDay.set(day, (byDay.get(day) || 0) + p.amount);
   }
 
+  const [given] = await Application.aggregate([{ $match: { discountAt: { $gte: r.start, $lte: r.end } } }, { $group: { _id: null, t: { $sum: '$discount' } } }]);
+  discounts += given?.t || 0;
+
   const trend: { date: string; revenue: number }[] = [];
   for (let t = r.start.getTime(); t <= r.end.getTime() && trend.length < 400; t += DAY) {
     const d = new Date(t + 5.5 * 3600000).toISOString().slice(0, 10);
@@ -97,7 +108,7 @@ export const getRevenueReport = async (req: AdminRequest, res: Response): Promis
 
   sendSuccess(res, {
     from: r.from, to: r.to,
-    kpis: { revenue, payments: rows.length, taxable, gst, passThrough, discounts },
+    kpis: { revenue, returned, payments: rows.filter((p) => p.amount > 0).length, taxable, gst, passThrough, discounts },
     byCountry: sorted(byCountry),
     byVisa: sorted(byVisa).slice(0, 15),
     trend,
@@ -110,11 +121,11 @@ async function gstRows(start: Date, end: Date) {
   const ourState = (config?.stateCode || '24').padStart(2, '0');
   const rows = await paidInRange(start, end);
 
-  // Receipt numbers as printed: COUNTRY-APPNO-YY-SEQ, the sequence counting this application's verified payments.
+  // The same numbers as printed on the receipts.
   const seqOf = new Map<string, number>();
   const earlier = await Payment.aggregate([
-    { $match: { status: 'completed', application: { $in: rows.map((r) => r.application?._id).filter(Boolean) } } },
-    { $sort: { paidAt: 1 } },
+    { $match: { status: { $in: ['completed', 'cancelled'] }, application: { $in: rows.map((r) => r.application?._id).filter(Boolean) } } },
+    { $sort: { paidAt: 1, _id: 1 } },
     { $group: { _id: '$application', ids: { $push: '$_id' } } },
   ]);
   for (const e of earlier) (e.ids as unknown[]).forEach((id, i) => seqOf.set(String(id), i + 1));
@@ -128,7 +139,7 @@ async function gstRows(start: Date, end: Date) {
     const half = Math.round((s.gst / 2) * 100) / 100;
     const paidAt = new Date(p.paidAt);
     return {
-      invoice: `${(a?.country?.flag || 'XX').toUpperCase()}-${(a?.referenceId || '').split('-').pop() || '0000'}-${String(paidAt.getFullYear()).slice(-2)}-${String(seqOf.get(String(p._id)) || 1).padStart(3, '0')}`,
+      invoice: receiptNumberOf(a, paidAt, seqOf.get(String(p._id)) || 1),
       date: paidAt.toISOString(),
       application: a?.referenceId || '',
       billedTo: p.user?.name || '',
@@ -136,7 +147,7 @@ async function gstRows(start: Date, end: Date) {
       placeOfSupply,
       taxable: s.taxable,
       cgst: intra ? half : 0,
-      sgst: intra ? s.gst - half : 0,
+      sgst: intra ? round(s.gst - half) : 0,
       igst: intra ? 0 : s.gst,
       exempt: s.passThrough,
       total: p.amount,
@@ -147,7 +158,7 @@ async function gstRows(start: Date, end: Date) {
 export const getGstRegister = async (req: AdminRequest, res: Response): Promise<void> => {
   const r = rangeOf(req.query);
   const rows = await gstRows(r.start, r.end);
-  const sum = (k: 'taxable' | 'cgst' | 'sgst' | 'igst' | 'total') => rows.reduce((t, x) => t + x[k], 0);
+  const sum = (k: 'taxable' | 'cgst' | 'sgst' | 'igst' | 'total') => round(rows.reduce((t, x) => t + x[k], 0));
   sendSuccess(res, {
     from: r.from, to: r.to, rows,
     totals: { taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), igst: sum('igst'), total: sum('total'), b2b: rows.filter((x) => x.gstin).length },
@@ -155,6 +166,7 @@ export const getGstRegister = async (req: AdminRequest, res: Response): Promise<
 };
 
 const csvCell = (v: unknown) => {
+  if (typeof v === 'number') return String(v);
   const s = String(v ?? '');
   // A leading =, +, - or @ would run as a formula in Excel.
   const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
@@ -184,7 +196,7 @@ export const getAgentReport = async (req: AdminRequest, res: Response): Promise<
     const key = String(p.user!._id);
     const cur = byAgent.get(key) ?? { agent: p.user!.name, email: p.user!.email, revenue: 0, payments: 0, serviceFees: 0 };
     cur.revenue += p.amount;
-    cur.payments += 1;
+    if (p.amount > 0) cur.payments += 1;
     cur.serviceFees += splitOf(p).taxable;
     byAgent.set(key, cur);
   }

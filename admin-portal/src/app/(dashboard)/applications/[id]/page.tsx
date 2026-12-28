@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, CheckCircle2, XCircle, Clock, Loader2, ExternalLink, Download, Trash2,
-  Receipt, FileText, PencilLine, AlertTriangle, Package, Mail, Paperclip, Users, Link2,
+  FileText, PencilLine, AlertTriangle, Package, Mail, Paperclip, Users, Link2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -14,15 +14,14 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/use-toast';
 import {
   getApplication, reviewDocument, approveAllDocuments, sendFilledForm, updateStatus, uploadVisaFile,
-  manualPaymentOverride, downloadApplicationDocumentsZip, deleteApplication, downloadApplicationReceipt,
+  downloadApplicationDocumentsZip, deleteApplication,
   requestCourier, markCourierReceived,
 } from '@/lib/api';
 import { EmbassyMailDialog } from '@/components/shared/embassy-mail-dialog';
-import { PaymentReviewActions } from '@/components/shared/payment-review-actions';
-import { PAYMENT_METHOD_LABELS, formatDate, formatCurrency } from '@/lib/utils';
-import { PaymentProofLink } from '@/components/shared/payment-proof-link';
+import { MoneyCard } from '@/components/applications/money-card';
+import { formatDate, formatCurrency } from '@/lib/utils';
 import { buildReviewRows, generalAnswers, travelerOf, travelerTabs } from '@/lib/applicationReview';
-import type { Application, ApplicationStatus, Document, EmbassyMail, LinkedChild, LinkedParent, Payment, PaymentStatus, VisaFile } from '@/types';
+import type { Application, ApplicationStatus, Document, EmbassyMail, LinkedChild, LinkedParent, Money, Payment, VisaFile } from '@/types';
 import { AdditionalDocsPanel, DispatchPanel, ParentLinkCard, VfsPanel } from '@/components/applications/processing-panels';
 import { NotesCard } from '@/components/applications/notes-card';
 import { DocumentViewer } from '@/components/applications/document-viewer';
@@ -40,15 +39,6 @@ const travellerName = (application: Application, label: string) => {
   const r = application.formResponses || {};
   return [r[`${label} - Given Name(s)`], r[`${label} - Surname`]].filter(Boolean).join(' ');
 };
-
-const PAYMENT_BADGE: Record<PaymentStatus, { label: string; variant: 'success' | 'destructive' | 'warning' | 'secondary' }> = {
-  completed: { label: 'Paid', variant: 'success' },
-  awaiting_verification: { label: 'To verify', variant: 'warning' },
-  pending: { label: 'Not submitted', variant: 'secondary' },
-  failed: { label: 'Rejected', variant: 'destructive' },
-  refunded: { label: 'Refunded', variant: 'secondary' },
-};
-
 
 // Common reasons, one click away, most rejections are one of these.
 const QUICK_REJECT_REASONS = [
@@ -75,10 +65,9 @@ export default function AdminApplicationDetailPage() {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
-  const [downloadingReceipt, setDownloadingReceipt] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [filledFormUrl, setFilledFormUrl] = useState('');
-  const [unpaid, setUnpaid] = useState(false);
+  const [money, setMoney] = useState<Money | null>(null);
   const [moveTo, setMoveTo] = useState<ApplicationStatus | null>(null);
   const [visaWarning, setVisaWarning] = useState<{ file: File; text: string } | null>(null);
   const [processingRef, setProcessingRef] = useState('');
@@ -106,7 +95,7 @@ export default function AdminApplicationDetailPage() {
       setLinkedChildren(r.data.data.linkedChildren || []);
       setVfsLetterUrl(r.data.data.vfsLetterUrl || '');
       setFilledFormUrl(r.data.data.filledFormUrl || '');
-      setUnpaid(!!r.data.data.unpaid);
+      setMoney(r.data.data.money || null);
       setProcessingRef(app.processingReferenceNumber || '');
       setEmbassyName(app.embassyName || '');
       setSubmissionDate(app.submissionDate || '');
@@ -163,25 +152,6 @@ export default function AdminApplicationDetailPage() {
       toast({ title: 'Download failed', description: 'Could not create zip file.', variant: 'destructive' });
     } finally {
       setDownloadingZip(false);
-    }
-  };
-
-  const handleDownloadReceipt = async () => {
-    setDownloadingReceipt(true);
-    try {
-      const response = await downloadApplicationReceipt(id);
-      const url = URL.createObjectURL(response.data as Blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `receipt-${application?.referenceId || id}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch {
-      toast({ title: 'No receipt', description: 'No completed payment found for this application.', variant: 'destructive' });
-    } finally {
-      setDownloadingReceipt(false);
     }
   };
 
@@ -686,8 +656,9 @@ export default function AdminApplicationDetailPage() {
 
         {/* Right Panel */}
         <div className="space-y-5">
-          <NextJob application={application} documents={documents} unpaid={unpaid} formUrl={filledFormUrl} visaUrl={visaFile?.url}
+          <NextJob application={application} documents={documents} due={money?.due || 0} formUrl={filledFormUrl} visaUrl={visaFile?.url}
             busy={processing} onForm={handleForm} onVisa={handleVisaUpload} onMove={setMoveTo} />
+          {money && <MoneyCard application={application} money={money} payments={payments} onDone={fetchData} />}
 
           <Card>
             <CardContent className="p-4 space-y-4">
@@ -738,14 +709,6 @@ export default function AdminApplicationDetailPage() {
                   </Button>
                 </div>
               )}
-
-              {/* Download Receipt */}
-              <Button variant="outline" className="w-full" onClick={handleDownloadReceipt} disabled={downloadingReceipt}>
-                {downloadingReceipt
-                  ? <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  : <Receipt className="w-4 h-4 mr-2" />}
-                Download Payment Receipt
-              </Button>
 
               <div className="border-t border-border pt-3">
                 <label htmlFor="move-to" className="text-xs font-medium text-muted-foreground block mb-1">Change the stage by hand</label>
@@ -802,72 +765,6 @@ export default function AdminApplicationDetailPage() {
               )}
             </CardContent>
           </Card>
-
-          {/* Cash Payment Override */}
-          {unpaid && !payments.some((p) => p.status === 'awaiting_verification') && (
-            <Card className="border-warning/30">
-              <div className="p-4 border-b border-warning/20 bg-warning/10">
-                <h3 className="font-semibold text-warning">Cash Payment Override</h3>
-                <p className="text-xs text-warning/80 mt-0.5">Mark as paid if user paid in cash</p>
-              </div>
-              <CardContent className="p-4 space-y-3">
-                <Textarea id="cashNote" rows={2} placeholder="Note (e.g. 'Cash received at office')"
-                   />
-                <Button className="w-full bg-warning text-warning-foreground hover:bg-warning/90"
-                  onClick={async () => {
-                    const note = (document.getElementById('cashNote') as HTMLTextAreaElement)?.value;
-                    setProcessing(true);
-                    try {
-                      await manualPaymentOverride(application._id, note);
-                      toast({ title: 'Payment marked as paid (cash)', variant: 'success' });
-                      fetchData();
-                    } catch (err: any) {
-                      toast({ title: 'Error', description: err.response?.data?.message, variant: 'destructive' });
-                    } finally { setProcessing(false); }
-                  }}
-                  disabled={processing}>
-                  {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Mark as Paid (Cash)'}
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Payment attempts, a declined checkout is why an application stalls at payment */}
-          {payments.length > 0 && (
-            <Card>
-              <div className="p-4 border-b border-border">
-                <h3 className="font-semibold text-foreground">Payments</h3>
-              </div>
-              <div className="divide-y divide-border">
-                {payments.map((p) => (
-                  <div key={p._id} className="p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-foreground tabular-nums">{formatCurrency(p.amount)}</p>
-                      <Badge variant={PAYMENT_BADGE[p.status].variant}>{PAYMENT_BADGE[p.status].label}</Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {PAYMENT_METHOD_LABELS[p.method] || 'Online'} &middot; {formatDate(p.paidAt || p.failedAt || p.submittedAt || p.createdAt)}
-                      {p.verifiedByName && <> &middot; {p.status === 'failed' ? 'rejected' : 'verified'} by {p.verifiedByName}</>}
-                    </p>
-                    {p.status === 'failed' && p.failureReason && (
-                      <p className="text-xs text-destructive mt-1.5">{p.failureReason}</p>
-                    )}
-                    {(p.utr || p.rejectedUtr || p.transactionId) && (
-                      <p className="text-[11px] text-muted-foreground font-mono mt-1 break-all">
-                        {p.method === 'upi' || p.method === 'bank_transfer' ? 'UTR ' : ''}{p.utr || p.rejectedUtr || p.transactionId}
-                      </p>
-                    )}
-                    <PaymentProofLink url={p.proofUrl} className="mt-1.5" />
-                    {p.status === 'awaiting_verification' && (
-                      <div className="mt-3">
-                        <PaymentReviewActions paymentId={p._id} amount={p.amount} utr={p.utr} onDone={fetchData} />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
 
           {/* Original documents by courier */}
           <Card>

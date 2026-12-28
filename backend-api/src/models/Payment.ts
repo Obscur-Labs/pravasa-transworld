@@ -2,15 +2,17 @@ import mongoose, { Document, Schema } from 'mongoose';
 import { deliveryUrl } from '../services/cloudinary.service';
 
 // 'online' is kept only so records from the retired card gateway still load.
-export type PaymentMethod = 'upi' | 'bank_transfer' | 'cash' | 'manual_override' | 'online' | 'credit';
+export type PaymentMethod = 'upi' | 'bank_transfer' | 'cash' | 'manual_override' | 'online' | 'credit' | 'card' | 'cheque';
 // pending: payment details shown, customer has not confirmed paying yet.
 // awaiting_verification: customer submitted a UTR; an admin must match it to the bank statement.
+// cancelled: a completed entry that was wrong. It stays in the books but no longer counts.
 // failed: an admin rejected the submission (failureReason says why); the customer can pay again.
-export type PaymentStatus = 'pending' | 'awaiting_verification' | 'completed' | 'failed' | 'refunded';
+export type PaymentStatus = 'pending' | 'awaiting_verification' | 'completed' | 'failed' | 'refunded' | 'cancelled';
 
 export interface IPayment extends Document {
   application: mongoose.Types.ObjectId;
   user: mongoose.Types.ObjectId;
+  /** Money returned to the customer is a completed payment with a minus amount, so sums stay right. */
   amount: number;
   currency: string;
   method: PaymentMethod;
@@ -44,6 +46,7 @@ export interface IPayment extends Document {
   paidAt: Date | null;
   failureReason: string;
   failedAt: Date | null;
+  cancelledByName: string;
   /** What actually reached the bank, entered while verifying. Differs from amount on a mismatch. */
   receivedAmount: number | null;
   bankCreditDate: string;
@@ -57,8 +60,8 @@ const PaymentSchema = new Schema<IPayment>(
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     amount: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
-    method: { type: String, enum: ['upi', 'bank_transfer', 'cash', 'manual_override', 'online', 'credit'], default: 'upi' },
-    status: { type: String, enum: ['pending', 'awaiting_verification', 'completed', 'failed', 'refunded'], default: 'pending' },
+    method: { type: String, enum: ['upi', 'bank_transfer', 'cash', 'manual_override', 'online', 'credit', 'card', 'cheque'], default: 'upi' },
+    status: { type: String, enum: ['pending', 'awaiting_verification', 'completed', 'failed', 'refunded', 'cancelled'], default: 'pending' },
     transactionId: { type: String, default: '' },
     gateway: { type: String, default: '' },
     utr: { type: String },
@@ -80,6 +83,7 @@ const PaymentSchema = new Schema<IPayment>(
     paidAt: { type: Date, default: null },
     failureReason: { type: String, default: '' },
     failedAt: { type: Date, default: null },
+    cancelledByName: { type: String, default: '' },
     receivedAmount: { type: Number, default: null },
     bankCreditDate: { type: String, default: '' },
     mismatchNote: { type: String, default: '' },

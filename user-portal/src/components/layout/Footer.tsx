@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { SERVICES } from '@/lib/services';
-import { telHref, useBusinessInfo, websiteHref, whatsappHref } from '@/lib/business';
+import { productOf, telHref, useBusinessInfo, websiteHref, whatsappHref } from '@/lib/business';
 
 const VISAS = [
   ['/countries', 'All countries'], ['/arrival-cards', 'Arrival cards'], ['/dashboard', 'My trips'],
@@ -42,7 +42,7 @@ export default function Footer() {
         <Column title="Company" links={COMPANY} />
       </div>
       <p className="mx-auto max-w-[1240px] border-t border-white/15 px-4 py-6 text-sm text-white/60 sm:px-6">
-        © {new Date().getFullYear()} {biz.companyName}. All rights reserved.
+        © {new Date().getFullYear()} {productOf(biz.companyName)}. All rights reserved.
       </p>
     </footer>
   );

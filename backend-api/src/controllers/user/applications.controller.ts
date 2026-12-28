@@ -8,7 +8,7 @@ import Country from '../../models/Country';
 import VisaConfigOption from '../../models/VisaConfigOption';
 import Payment from '../../models/Payment';
 import Notification from '../../models/Notification';
-import { isUnpaid, loadPaymentConfig, notifyAdmins } from '../../services/payment.service';
+import { loadPaymentConfig, moneyOf, notifyAdmins } from '../../services/payment.service';
 import { deliveryUrl, uploadToCloudinary } from '../../services/cloudinary.service';
 import { buildCarryChecklist } from '../admin/processing.controller';
 import { isWordFile } from '../../middleware/upload.middleware';
@@ -178,15 +178,16 @@ export const getApplication = async (req: AuthRequest, res: Response): Promise<v
     .populate('country');
   if (!application) { sendError(res, 'Application not found', 404); return; }
 
-  const [documents, visaFile, payment, paymentConfig, unpaid] = await Promise.all([
+  const [documents, visaFile, payment, payments, paymentConfig, money] = await Promise.all([
     Document.find({ application: application._id }),
     VisaFile.findOne({ application: application._id }),
     // Latest attempt only: enough to show "being verified" or why the last one was rejected.
-    Payment.findOne({ application: application._id })
+    Payment.findOne({ application: application._id, amount: { $gt: 0 }, status: { $ne: 'cancelled' } })
       .sort({ createdAt: -1 })
       .select('amount method status utr rejectedUtr proofUrl proofPublicId submittedAt failureReason failedAt paidAt createdAt'),
+    Payment.find({ application: application._id, status: 'completed' }).sort({ paidAt: 1 }).select('amount method paidAt'),
     loadPaymentConfig(),
-    isUnpaid(application),
+    moneyOf(application),
   ]);
   // The populated visa type carries every price override; keep only this customer's own.
   const app = application.toJSON() as Record<string, any>;
@@ -197,7 +198,7 @@ export const getApplication = async (req: AuthRequest, res: Response): Promise<v
   const form = application.filledForm;
   const filledFormUrl = form ? deliveryUrl(form.url, form.publicId) : '';
   sendSuccess(res, {
-    application: app, documents, visaFile, payment, unpaid, vfsLetterUrl, filledFormUrl,
+    application: app, documents, visaFile, payment, payments, money, unpaid: money.due > 0, vfsLetterUrl, filledFormUrl,
     verificationHours: paymentConfig.verificationHours,
   });
 };

@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
 import {
-  getApplication, uploadDocument, getVaultDocuments, addDocumentFromVault, getUserPayments, downloadReceipt, submitCourierDetails,
+  getApplication, uploadDocument, getVaultDocuments, addDocumentFromVault, downloadReceipt, submitCourierDetails,
 } from '@/lib/api';
 import { formatDate, todayIST } from '@/lib/utils';
 import { buildReviewRows, travelerOf, travelerTabs } from '@/lib/applicationReview';
@@ -22,7 +22,7 @@ import PaymentCard from '@/components/applications/PaymentCard';
 import StepRoad from '@/components/applications/StepRoad';
 import PaymentDialog from '@/components/payment/PaymentDialog';
 import { AdditionalDocsCard, DispatchCard, ParentLinkNotice, VfsCard } from '@/components/applications/ProcessingCards';
-import type { Application, ApplicationPayment, Document as AppDocument, VisaFile, DocumentRequirement, VaultDocument } from '@/types';
+import type { Application, ApplicationPayment, Document as AppDocument, Money, VisaFile, DocumentRequirement, VaultDocument } from '@/types';
 
 const VAULT_TYPE_LABELS: Record<string, string> = {
   passport: 'Passport',
@@ -86,7 +86,8 @@ export default function ApplicationDetailPage() {
   const [visaFile, setVisaFile] = useState<VisaFile | null>(null);
   const [vfsLetterUrl, setVfsLetterUrl] = useState('');
   const [filledFormUrl, setFilledFormUrl] = useState('');
-  const [unpaid, setUnpaid] = useState(false);
+  const [money, setMoney] = useState<Money | null>(null);
+  const [payments, setPayments] = useState<ApplicationPayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
   const [payment, setPayment] = useState<ApplicationPayment | null>(null);
@@ -103,8 +104,7 @@ export default function ApplicationDetailPage() {
   const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
   const [vaultPickerFor, setVaultPickerFor] = useState<string | null>(null);
 
-  const [receiptPaymentId, setReceiptPaymentId] = useState<string | null>(null);
-  const [downloadingReceipt, setDownloadingReceipt] = useState(false);
+  const [downloadingReceipt, setDownloadingReceipt] = useState('');
 
   const [extraDocName, setExtraDocName] = useState('');
   const [showExtraUpload, setShowExtraUpload] = useState(false);
@@ -121,7 +121,8 @@ export default function ApplicationDetailPage() {
       setVisaFile(r.data.data.visaFile);
       setVfsLetterUrl(r.data.data.vfsLetterUrl || '');
       setFilledFormUrl(r.data.data.filledFormUrl || '');
-      setUnpaid(!!r.data.data.unpaid);
+      setMoney(r.data.data.money || null);
+      setPayments(r.data.data.payments || []);
       setPayment(r.data.data.payment || null);
       setVerificationHours(r.data.data.verificationHours || 24);
       setCourierTracking(app.courier?.trackingNumber || '');
@@ -132,20 +133,8 @@ export default function ApplicationDetailPage() {
     }
   };
 
-  // The latest completed payment for this application powers the "Download Receipt" button.
-  const loadReceiptPayment = () => {
-    getUserPayments()
-      .then((r) => {
-        const payments = (r.data.data || []) as { _id: string; application?: { _id: string } | string }[];
-        const match = payments.find((p) => (typeof p.application === 'string' ? p.application : p.application?._id) === id);
-        setReceiptPaymentId(match?._id || null);
-      })
-      .catch(() => {});
-  };
-
   useEffect(() => {
     fetchData();
-    loadReceiptPayment();
     getVaultDocuments().then((r) => setVaultDocs(r.data.data || [])).catch(() => {});
   }, [id]);
 
@@ -159,11 +148,10 @@ export default function ApplicationDetailPage() {
     window.history.replaceState(null, '', window.location.pathname);
   }, [id]);
 
-  const handleDownloadReceipt = async () => {
-    if (!receiptPaymentId) return;
-    setDownloadingReceipt(true);
+  const handleDownloadReceipt = async (paymentId: string) => {
+    setDownloadingReceipt(paymentId);
     try {
-      const response = await downloadReceipt(receiptPaymentId);
+      const response = await downloadReceipt(paymentId);
       const url = URL.createObjectURL(response.data as Blob);
       const a = document.createElement('a');
       a.href = url;
@@ -175,7 +163,7 @@ export default function ApplicationDetailPage() {
     } catch {
       toast({ title: 'Download failed', description: 'Could not generate the receipt. Please try again.', variant: 'destructive' });
     } finally {
-      setDownloadingReceipt(false);
+      setDownloadingReceipt('');
     }
   };
 
@@ -987,11 +975,10 @@ export default function ApplicationDetailPage() {
         </div>
 
         <div className="space-y-5">
-          <PaymentCard
-            amount={application.paymentAmount} unpaid={unpaid} payment={payment} verificationHours={verificationHours}
-            hasReceipt={!!receiptPaymentId} downloading={downloadingReceipt}
-            onPay={() => setPayOpen(true)} onReceipt={handleDownloadReceipt}
-          />
+          {money && (
+            <PaymentCard money={money} payment={payment} payments={payments} verificationHours={verificationHours}
+              downloading={downloadingReceipt} onPay={() => setPayOpen(true)} onReceipt={handleDownloadReceipt} />
+          )}
 
           <Card>
             <CardContent className="p-5">

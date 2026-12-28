@@ -5,7 +5,7 @@ import { openNow } from '../../utils/businessHours';
 
 // Used until the admin fills Configurations > Receipt; matches the client's handoff.
 const DEFAULTS = {
-  companyName: 'Pravasa Transworld Pvt Ltd',
+  companyName: 'Airvac Service LLP',
   address: 'Office 228, Royal Square, VIP Cir to Utran Rd, Utran, Surat, Gujarat - 394105',
   phones: ['+91 84695 24000', '+91 84693 24000'],
   email: 'support.pravasatransworld@gmail.com',

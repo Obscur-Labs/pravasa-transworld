@@ -176,7 +176,7 @@ export default function PaymentConfigPage() {
                   <Label htmlFor="hours">Verification time (hours)</Label>
                   <Input id="hours" type="number" min={1} max={168} className="mt-1"
                     value={form.verificationHours} onChange={(e) => setForm({ ...form, verificationHours: Number(e.target.value) })} />
-                  <p className="text-xs text-muted-foreground mt-1">Promised to customers. Late ones are flagged in Payment Verification.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Promised to customers. Late ones are flagged in Payments.</p>
                 </div>
               </CardContent>
             </Card>

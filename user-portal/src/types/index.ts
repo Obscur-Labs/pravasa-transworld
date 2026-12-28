@@ -215,12 +215,23 @@ export interface CourierRequest {
   receivedAt: string | null;
 }
 
+/** The money of one application. A payment with a minus amount is money returned. */
+export interface Money {
+  price: number;
+  discount: number;
+  promo: number;
+  total: number;
+  paid: number;
+  returned: number;
+  due: number;
+}
+
 /** The latest payment attempt on an application, as the applicant sees it. */
 export interface ApplicationPayment {
   _id: string;
   amount: number;
-  method: 'upi' | 'bank_transfer' | 'cash' | 'manual_override' | 'online';
-  status: 'pending' | 'awaiting_verification' | 'completed' | 'failed' | 'refunded';
+  method: 'upi' | 'bank_transfer' | 'cash' | 'manual_override' | 'online' | 'credit' | 'card' | 'cheque';
+  status: 'pending' | 'awaiting_verification' | 'completed' | 'failed' | 'refunded' | 'cancelled';
   utr?: string;
   rejectedUtr?: string;
   /** Short-lived link to the screenshot the applicant attached, if any. */
@@ -247,6 +258,7 @@ export interface Application {
   embassyName?: string;
   submissionDate?: string;
   paymentAmount: number;
+  discount?: number;
   courier?: CourierRequest;
   travellers?: Traveller[];
   parentLink?: { application: string; ref: string; parents: { key: string; relation: ParentRelation }[]; status: 'ok' | 'broken'; reason: string } | null;
