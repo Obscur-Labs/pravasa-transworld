@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
 import { assignBooking, closeBooking, deleteBooking, getBooking, getBookingAssignees, getBookingFile, removeBookingFile, sendBookingFiles } from '@/lib/api';
 import { BOOKING_SERVICES, BOOKING_STAGES } from '@/lib/bookings';
+import { CostsCard } from '@/components/accounts/costs-card';
 import { usePermissions } from '@/lib/usePermissions';
 import { formatCurrency, formatDateTimeIST } from '@/lib/utils';
 import type { BookingDetail, Money, Payment } from '@/types';
@@ -29,7 +30,7 @@ const said = (err: any, title: string) => toast({ title, description: err.respon
 export default function BookingPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { can } = usePermissions();
+  const { can, role, isSuperAdmin } = usePermissions();
   const { unreadCount, paymentsVersion } = useSocket();
   const manage = can('bookings', 'manage');
   const [data, setData] = useState<Data | null>(null);
@@ -188,7 +189,7 @@ export default function BookingPage() {
               {(b.contact.email || b.user?.email) && <a href={`mailto:${b.contact.email || b.user?.email}`} className="flex items-center gap-2 break-all text-muted-foreground hover:text-primary"><Mail className="h-4 w-4 shrink-0" />{b.contact.email || b.user?.email}</a>}
               {b.application && <p className="text-muted-foreground">Goes with visa <Link href={`/applications/${b.application._id}`} className="font-mono text-primary hover:underline">{b.application.referenceId}</Link></p>}
               {can('chat') && b.user && <Button asChild variant="outline" size="sm"><Link href={`/chat?user=${b.user._id}`}><MessageCircle className="mr-1.5 h-4 w-4" />Open chat</Link></Button>}
-              {manage && (
+              {manage && role !== 'expert' && (
                 <label className="block pt-1 text-xs text-muted-foreground">Who works on it
                   <NativeSelect className="mt-1" value={b.assignedTo?._id || ''} disabled={busy} onChange={(e) => run(() => assignBooking(id, e.target.value))}>
                     <option value="">Nobody yet</option>
@@ -201,6 +202,7 @@ export default function BookingPage() {
           </Card>
 
           {(money.price > 0 || payments.length > 0) && <MoneyCard kind="bookings" application={b} money={money} payments={payments} onDone={load} />}
+          {isSuperAdmin && !b.closed && money.price > 0 && <CostsCard no={b.referenceId} />}
 
           {manage && (
             <Card>

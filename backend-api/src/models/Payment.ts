@@ -53,6 +53,9 @@ export interface IPayment extends Document {
   receivedAmount: number | null;
   bankCreditDate: string;
   mismatchNote: string;
+  /** Written into the accounts, and taken back out after a cancellation. */
+  booked?: boolean;
+  unbooked?: boolean;
   createdAt: Date;
 }
 
@@ -90,6 +93,8 @@ const PaymentSchema = new Schema<IPayment>(
     receivedAmount: { type: Number, default: null },
     bankCreditDate: { type: String, default: '' },
     mismatchNote: { type: String, default: '' },
+    booked: Boolean,
+    unbooked: Boolean,
   },
   {
     timestamps: true,

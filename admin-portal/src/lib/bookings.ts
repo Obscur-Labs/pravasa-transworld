@@ -18,8 +18,8 @@ export const BOOKING_STAGES: Record<BookingStage, { label: string; variant: 'def
 
 /** The page and number of what a payment is for. */
 export const paidFor = (p: { application?: { _id: string; referenceId: string } | null; booking?: { _id: string; referenceId: string } | null }) =>
-  (p.booking ? { href: `/bookings/${p.booking._id}`, ref: p.booking.referenceId }
-    : p.application ? { href: `/applications/${p.application._id}`, ref: p.application.referenceId } : null);
+  (p.booking ? { kind: 'bookings' as const, id: p.booking._id, href: `/bookings/${p.booking._id}`, ref: p.booking.referenceId }
+    : p.application ? { kind: 'applications' as const, id: p.application._id, href: `/applications/${p.application._id}`, ref: p.application.referenceId } : null);
 
 /** Days as "5 Jan to 9 Jan 2027". */
 export const tripDates = (from: string, to: string) => {

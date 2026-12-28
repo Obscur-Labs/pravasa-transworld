@@ -13,6 +13,9 @@ import { sendInquiryReplyEmail, customerAppUrl } from '../../services/email.serv
 import { moneyOf, rupees } from '../../services/payment.service';
 import { generateReceiptPDF } from '../../services/pdf.service';
 import { DATE_RE, EMAIL_RE, showDate } from '../../services/request.service';
+import { giveBackPromo } from '../../services/promo.service';
+import { isExpert, ownOnly } from '../../services/staffScope.service';
+import { tellAssignee } from './applications.controller';
 import { logActivity } from '../../utils/activityLog';
 import { buildReceiptData } from '../../utils/receiptData';
 import { sendError, sendSuccess } from '../../utils/response';
@@ -23,7 +26,7 @@ const CHANGED = 'This booking has changed. Please load the page again.';
 const clean = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{24}$/i.test(v);
 
-const load = (id: string) => Booking.findById(id).select('+discountNote').populate('user', 'name email phone').populate('application', 'referenceId').populate('assignedTo', 'name');
+const load = (id: string) => Booking.findById(id).select('+discountNote +staffPromo').populate('user', 'name email phone').populate('application', 'referenceId').populate('assignedTo', 'name');
 
 /** Storage paths stay on the server. */
 const show = (b: IBooking) => {
@@ -51,8 +54,8 @@ function startOf({ tour, people }: IBooking) {
   };
 }
 
-export const getBookings = async (_req: AdminRequest, res: Response): Promise<void> => {
-  const bookings = await Booking.find().select('-details -tour -offer.text').populate('user', 'name phone').populate('application', 'referenceId').populate('assignedTo', 'name')
+export const getBookings = async (req: AdminRequest, res: Response): Promise<void> => {
+  const bookings = await Booking.find(ownOnly(req.admin)).select('-details -tour -offer.text').populate('user', 'name phone').populate('application', 'referenceId').populate('assignedTo', 'name')
     .sort({ updatedAt: -1 }).limit(2000);
   const money = await moneyOfAll(bookings);
   sendSuccess(res, bookings.map((b) => ({ ...show(b), due: money.get(String(b._id))!.due })));
@@ -101,6 +104,8 @@ export const createBooking = async (req: AdminRequest, res: Response): Promise<v
       details: text ? [{ key: 'notes', label: 'What they want', value: text }] : [],
     },
   });
+  // An expert sees only their own, so what they open is theirs.
+  if (isExpert(req.admin)) await Booking.updateOne({ _id: booking._id }, { $set: { assignedTo: req.admin!._id } });
   logActivity(req, 'create', 'Travel booking', `${booking.referenceId}, ${contact.name}`);
   sendSuccess(res, { _id: booking._id }, 'Booking opened', 201);
 };
@@ -151,7 +156,7 @@ export const sendOffer = async (req: AdminRequest, res: Response): Promise<void>
   if (!Number.isInteger(price) || price < 1) { sendError(res, 'Write the price for everyone in whole rupees'); return; }
   if (!text) { sendError(res, 'Write what is in the price'); return; }
   if (!(taxable >= 0 && gst >= 0) || taxable + gst > price) { sendError(res, 'Our fee and the GST cannot be more than the price'); return; }
-  const now = await Booking.findById(req.params.id);
+  const now = await Booking.findById(req.params.id).select('+staffPromo');
   if (!now || now.closed || now.status === 'delivered') { sendError(res, CHANGED, 409); return; }
   if (now.status === 'booking') {
     const money = await moneyOf(now);
@@ -166,13 +171,14 @@ export const sendOffer = async (req: AdminRequest, res: Response): Promise<void>
     { _id: now._id, status: now.status, closed: null, 'offer.offerId': now.offer?.offerId ?? null },
     {
       $set: {
-        status: 'offer', change: '', acceptedAt: null, paymentAmount: 0, taxable: 0, gstAmount: 0, discount: 0, discountAt: null,
+        status: 'offer', change: '', acceptedAt: null, paymentAmount: 0, taxable: 0, gstAmount: 0, discount: 0, discountAt: null, staffPromo: '',
         offer: { offerId: randomUUID(), price, taxable, gst, text, file, by: req.admin!.name, at: new Date() },
       },
     },
     { new: true },
   );
   if (!booking) { if (req.file) dropFile(file); sendError(res, CHANGED, 409); return; }
+  if (now.staffPromo) await giveBackPromo(now.staffPromo, now._id);
   // A payment the customer had begun was for the old price.
   await Payment.deleteMany({ booking: now._id, status: 'pending' });
   if (now.offer?.file && now.offer.file.publicId !== file?.publicId) dropFile(now.offer.file);
@@ -232,6 +238,7 @@ export const assignBooking = async (req: AdminRequest, res: Response): Promise<v
   if (req.body?.assignee && !who) { sendError(res, 'Team member not found', 404); return; }
   const booking = await Booking.findByIdAndUpdate(req.params.id, { $set: { assignedTo: who?._id ?? null } });
   if (!booking) { sendError(res, 'Booking not found', 404); return; }
+  if (who) await tellAssignee(who._id, req, { booking: booking._id }, [booking.referenceId]);
   logActivity(req, 'update', 'Travel booking', `${booking.referenceId}: ${who ? `assigned to ${who.name}` : 'unassigned'}`);
   sendSuccess(res, null, who ? `Assigned to ${who.name}` : 'Unassigned');
 };

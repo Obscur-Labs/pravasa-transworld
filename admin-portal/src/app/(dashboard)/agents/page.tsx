@@ -12,18 +12,18 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/use-toast';
 import {
-  createAgent, emailAgentStatement, exportAgentStatement, getAgents, getAgentStatement, postAgentCommission, recordAgentPayment, updateAgent,
+  createAgent, emailAgentStatement, exportAgentStatement, getAgents, getAgentStatement, payAgent, postAgentCommission, recordAgentPayment, updateAgent,
 } from '@/lib/api';
 import { cn, formatCurrency, formatDate } from '@/lib/utils';
 
 interface Agent {
   _id: string; name: string; email: string; phone: string; agentCode: string; city: string; contactPerson: string; gstNumber: string;
-  creditLimit: number; commissionPct: number; paymentTermsDays: number; used: number; pct: number; apps30: number;
+  creditLimit: number; commissionPct: number; paymentTermsDays: number; used: number; pct: number; apps30: number; sent: number; commissionWaiting: number;
   status: 'active' | 'near_limit' | 'over_limit' | 'paused';
 }
 interface Kpis { active: number; addedThisMonth: number; creditExtended: number; outstanding: number; commissionThisMonth: number; avgCommission: number }
 interface Statement {
-  opening: number; invoiced: number; received: number; closing: number; dueBy: string | null;
+  opening: number; invoiced: number; received: number; paidOut: number; closing: number; dueBy: string | null;
   lines: { _id: string; date: string; kind: string; description: string; debit: number; credit: number; balance: number }[];
 }
 
@@ -46,7 +46,7 @@ export default function AgentsPage() {
   const [statement, setStatement] = useState<Statement | null>(null);
   const [editing, setEditing] = useState<Agent | 'new' | null>(null);
   const [form, setForm] = useState(emptyForm);
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState<'in' | 'out' | null>(null);
   const [payment, setPayment] = useState({ amount: '', date: istToday(), mode: 'NEFT', reference: '' });
   const [busy, setBusy] = useState(false);
 
@@ -95,8 +95,8 @@ export default function AgentsPage() {
 
   const savePayment = async () => {
     if (!agent) return;
-    const ok = await run(() => recordAgentPayment(agent._id, { ...payment, amount: Number(payment.amount) }), 'Payment recorded');
-    if (ok) { setPaying(false); setPayment({ amount: '', date: istToday(), mode: 'NEFT', reference: '' }); }
+    const ok = await run(() => (paying === 'out' ? payAgent : recordAgentPayment)(agent._id, { ...payment, amount: Number(payment.amount) }), 'Payment recorded');
+    if (ok) { setPaying(null); setPayment({ amount: '', date: istToday(), mode: 'NEFT', reference: '' }); }
   };
 
   const downloadCsv = async () => {
@@ -114,8 +114,8 @@ export default function AgentsPage() {
   const exportCsv = () => {
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = [
-      ['Code', 'Agency', 'Contact', 'City', 'Email', 'Phone', 'GSTIN', 'Credit limit', 'Used', 'Used %', 'Commission %', 'Terms (days)', 'Apps (30d)', 'Status'],
-      ...agents.map((a) => [a.agentCode, a.name, a.contactPerson, a.city, a.email, a.phone, a.gstNumber, a.creditLimit, a.used, a.pct, a.commissionPct, a.paymentTermsDays, a.apps30, STATUS[a.status].label]),
+      ['Code', 'Agency', 'Contact', 'City', 'Email', 'Phone', 'GSTIN', 'Credit limit', 'Used', 'Used %', 'Commission %', 'Terms (days)', 'Apps (30d)', 'Customers sent', 'Commission waiting', 'Status'],
+      ...agents.map((a) => [a.agentCode, a.name, a.contactPerson, a.city, a.email, a.phone, a.gstNumber, a.creditLimit, a.used, a.pct, a.commissionPct, a.paymentTermsDays, a.apps30, a.sent, a.commissionWaiting, STATUS[a.status].label]),
     ];
     const url = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' }));
     const link = document.createElement('a');
@@ -137,7 +137,7 @@ export default function AgentsPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1500px] mx-auto">
       <PageHeader
         title="B2B Agents"
-        description="Travel agents with a credit line: what they owe, their commission and statements. Agents can bill orders to credit when they apply."
+        description="Travel agents with a credit line: what they owe, their commission and statements. Agents can bill orders to credit when they apply. For a customer they sent us, choose the agent on the application."
         action={
           <div className="flex gap-2">
             <Button variant="outline" disabled={busy} onClick={() => run(() => postAgentCommission(lastMonth), 'Commission posted')}>Post {lastMonth} commission</Button>
@@ -165,15 +165,15 @@ export default function AgentsPage() {
       {!loading && agents.length === 0 ? (
         <EmptyState icon={Briefcase} title="No B2B agents yet" description="Add an agency to give it a credit line and commission." action={<Button onClick={() => openForm('new')}>Add agent</Button>} />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-4 items-start">
+        <div className="grid grid-cols-1 2xl:grid-cols-[1fr_380px] gap-4 items-start">
           <Card className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-xs uppercase text-muted-foreground border-b border-border">
-                <tr>{['Agent', 'Credit limit', 'Used', 'Commission', 'Apps (30d)', 'Status', ''].map((h) => <th key={h} className="text-left font-semibold px-4 py-3">{h}</th>)}</tr>
+                <tr>{['Agent', 'Credit limit', 'Used', 'Commission', 'Apps (30d)', 'Sent to us', 'Status', ''].map((h) => <th key={h} className="text-left font-semibold px-4 py-3">{h}</th>)}</tr>
               </thead>
               <tbody>
                 {loading ? Array.from({ length: 4 }).map((_, i) => (
-                  <tr key={i}><td colSpan={7} className="px-4 py-3"><Skeleton className="h-8 w-full" /></td></tr>
+                  <tr key={i}><td colSpan={8} className="px-4 py-3"><Skeleton className="h-8 w-full" /></td></tr>
                 )) : agents.map((a) => (
                   <tr key={a._id} onClick={() => setSelected(a._id)} className={cn('border-b border-border last:border-0 cursor-pointer hover:bg-accent/50', selected === a._id && 'bg-accent')}>
                     <td className="px-4 py-3">
@@ -182,13 +182,14 @@ export default function AgentsPage() {
                     </td>
                     <td className="px-4 py-3 tabular-nums">{formatCurrency(a.creditLimit)}</td>
                     <td className="px-4 py-3 min-w-[150px]">
-                      <div className="flex justify-between text-xs"><span className="font-semibold tabular-nums">{formatCurrency(a.used)}</span><span className="text-muted-foreground">{a.pct}%</span></div>
+                      <div className="flex justify-between text-xs"><span className="font-semibold tabular-nums">{a.used < 0 ? `We owe ${formatCurrency(-a.used)}` : formatCurrency(a.used)}</span><span className="text-muted-foreground">{Math.max(0, a.pct)}%</span></div>
                       <div className="mt-1 h-1.5 rounded-full bg-muted overflow-hidden">
-                        <div className={cn('h-full rounded-full', a.pct >= 90 ? 'bg-destructive' : 'bg-primary')} style={{ width: `${Math.min(100, a.pct)}%` }} />
+                        <div className={cn('h-full rounded-full', a.pct >= 90 ? 'bg-destructive' : 'bg-primary')} style={{ width: `${Math.min(100, Math.max(0, a.pct))}%` }} />
                       </div>
                     </td>
                     <td className="px-4 py-3 tabular-nums">{a.commissionPct}%</td>
                     <td className="px-4 py-3 tabular-nums">{a.apps30}</td>
+                    <td className="px-4 py-3 tabular-nums">{a.sent}{a.commissionWaiting > 0 && <span className="block whitespace-nowrap text-xs text-warning">{formatCurrency(a.commissionWaiting)} to credit</span>}</td>
                     <td className="px-4 py-3"><span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', STATUS[a.status].tone)}>{STATUS[a.status].label}</span></td>
                     <td className="px-4 py-3">
                       <button type="button" aria-label={`Edit ${a.name}`} onClick={(e) => { e.stopPropagation(); openForm(a); }} className="p-1.5 rounded hover:bg-accent text-muted-foreground"><Pencil className="w-4 h-4" /></button>
@@ -209,10 +210,10 @@ export default function AgentsPage() {
               {!statement ? <Skeleton className="h-40 w-full mt-3" /> : (
                 <>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <div className="rounded-lg bg-warning/10 p-3"><p className="text-xs text-muted-foreground">Balance due</p><p className="text-lg font-bold tabular-nums">{formatCurrency(statement.closing)}</p>{statement.dueBy && <p className="text-[11px] text-muted-foreground">Due by {formatDate(statement.dueBy)}</p>}</div>
+                    <div className="rounded-lg bg-warning/10 p-3"><p className="text-xs text-muted-foreground">{statement.closing < 0 ? 'We owe the agent' : 'Balance due'}</p><p className="text-lg font-bold tabular-nums">{formatCurrency(Math.abs(statement.closing))}</p>{statement.dueBy && <p className="text-[11px] text-muted-foreground">Due by {formatDate(statement.dueBy)}</p>}</div>
                     <div className="rounded-lg bg-muted p-3"><p className="text-xs text-muted-foreground">Available</p><p className="text-lg font-bold tabular-nums">{formatCurrency(Math.max(0, agent.creditLimit - agent.used))}</p></div>
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">Opening {formatCurrency(statement.opening)} · Invoiced {formatCurrency(statement.invoiced)} · Received {formatCurrency(statement.received)}</p>
+                  <p className="mt-3 text-xs text-muted-foreground">Opening {formatCurrency(statement.opening)} · Invoiced {formatCurrency(statement.invoiced)} · Received {formatCurrency(statement.received)}{statement.paidOut > 0 && ` · Paid to agent ${formatCurrency(statement.paidOut)}`}</p>
                   <ul className="mt-2 divide-y divide-border max-h-80 overflow-y-auto">
                     {statement.lines.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">No entries in this period</li>}
                     {statement.lines.map((l) => (
@@ -227,7 +228,8 @@ export default function AgentsPage() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={downloadCsv}><Download className="w-3.5 h-3.5 mr-1" />Excel</Button>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => emailAgentStatement(agent._id, range), 'Statement emailed')}><Mail className="w-3.5 h-3.5 mr-1" />Email</Button>
-                <Button size="sm" onClick={() => setPaying(true)}>Record payment</Button>
+                <Button size="sm" onClick={() => setPaying('in')}>Record payment</Button>
+                {agent.used < 0 && <Button size="sm" variant="outline" onClick={() => { setPayment({ ...payment, amount: String(-agent.used) }); setPaying('out'); }}>Pay commission</Button>}
               </div>
             </Card>
           )}
@@ -268,12 +270,12 @@ export default function AgentsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={paying} onOpenChange={setPaying}>
+      <Dialog open={!!paying} onOpenChange={(v) => !v && setPaying(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Record payment · {agent?.name}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{paying === 'out' ? 'Pay commission' : 'Record payment'} · {agent?.name}</DialogTitle></DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <div><Label htmlFor="pay-amount">Amount (₹)</Label><Input id="pay-amount" className="mt-1" type="number" min={1} value={payment.amount} onChange={(e) => setPayment({ ...payment, amount: e.target.value })} /></div>
-            <div><Label htmlFor="pay-date">Received on</Label><Input id="pay-date" className="mt-1" type="date" max={istToday()} value={payment.date} onChange={(e) => setPayment({ ...payment, date: e.target.value })} /></div>
+            <div><Label htmlFor="pay-date">{paying === 'out' ? 'Paid on' : 'Received on'}</Label><Input id="pay-date" className="mt-1" type="date" max={istToday()} value={payment.date} onChange={(e) => setPayment({ ...payment, date: e.target.value })} /></div>
             <div>
               <Label htmlFor="pay-mode">Mode</Label>
               <NativeSelect id="pay-mode" className="mt-1" value={payment.mode} onChange={(e) => setPayment({ ...payment, mode: e.target.value })}>
@@ -283,8 +285,8 @@ export default function AgentsPage() {
             <div><Label htmlFor="pay-ref">UTR / reference</Label><Input id="pay-ref" className="mt-1" value={payment.reference} onChange={(e) => setPayment({ ...payment, reference: e.target.value })} /></div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setPaying(false)}>Cancel</Button>
-            <Button onClick={savePayment} disabled={busy || !(Number(payment.amount) > 0)}>Record payment</Button>
+            <Button variant="outline" onClick={() => setPaying(null)}>Cancel</Button>
+            <Button onClick={savePayment} disabled={busy || !(Number(payment.amount) > 0)}>{paying === 'out' ? 'Save payment to agent' : 'Record payment'}</Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -190,7 +190,7 @@ export const adminLogin = async (req: Request, res: Response): Promise<void> => 
   const password = String(req.body?.password ?? '');
   if (!username || !password) { sendError(res, 'Username and password are required'); return; }
 
-  const admin = await Admin.findOne({ username }).select('+passwordHash +failedLogins +lockedUntil').populate('role', 'name permissions');
+  const admin = await Admin.findOne({ username }).select('+passwordHash +failedLogins +lockedUntil').populate('role', 'name key permissions');
   const invalid = () => sendError(res, 'Invalid username or password', 401);
   const record = (result: LoginResult) => AdminLoginEvent.create({
     admin: admin?._id ?? null,
@@ -248,7 +248,7 @@ export const adminVerifyTwoFactor = async (req: Request, res: Response): Promise
 
   const admin = await Admin.findById(adminId)
     .select('+twoFactorSecret +recoveryCodes +failedLogins +lockedUntil')
-    .populate('role', 'name permissions');
+    .populate('role', 'name key permissions');
   if (!admin || !admin.isActive || !admin.twoFactorEnabled || !admin.twoFactorSecret) {
     sendError(res, 'This sign-in has expired. Enter your password again.', 401);
     return;

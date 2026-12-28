@@ -5,13 +5,14 @@ import Application from '../../models/Application';
 import Chat, { IChat } from '../../models/Chat';
 import User, { IUser } from '../../models/User';
 import { MAX_TEXT, cleanText, fileLink, listMessages, say, sayFile, showMessage } from '../../services/chat.service';
+import { chatScope, maySeeCustomer, ownOnly } from '../../services/staffScope.service';
 import { logActivity } from '../../utils/activityLog';
 import { sendError, sendSuccess } from '../../utils/response';
 
 const LIST_MAX = 300;
 type Trip = { _id: unknown; user: unknown; referenceId: string; status: string; country: { name: string } | null };
 
-const tripsOf = (users: unknown[]) => Application.find({ user: { $in: users } })
+const tripsOf = (users: unknown[], admin: AdminRequest['admin']) => Application.find({ user: { $in: users }, ...ownOnly(admin) })
   .select('user referenceId status country').populate('country', 'name').sort({ createdAt: -1 }).lean<Trip[]>();
 
 const card = (user: Pick<IUser, '_id' | 'name' | 'email' | 'phone'>, chat: Partial<IChat> | null, trips: Trip[]) => ({
@@ -21,20 +22,22 @@ const card = (user: Pick<IUser, '_id' | 'name' | 'email' | 'phone'>, chat: Parti
 
 async function findUser(req: AdminRequest, res: Response) {
   const user = isValidObjectId(req.params.userId) ? await User.findById(req.params.userId).select('name email phone') : null;
-  if (!user) sendError(res, 'Customer not found', 404);
-  return user;
+  if (user && await maySeeCustomer(req.admin, user._id)) return user;
+  sendError(res, 'Customer not found', 404);
+  return null;
 }
 
-export const getChats = async (_req: AdminRequest, res: Response): Promise<void> => {
+export const getChats = async (req: AdminRequest, res: Response): Promise<void> => {
+  const scope = await chatScope(req.admin);
   // Unanswered chats always make the list, however old they are.
   const [recent, waiting] = await Promise.all([
-    Chat.find({ last: { $ne: null } }).sort({ 'last.at': -1 }).limit(LIST_MAX).lean(),
-    Chat.find({ ask: { $ne: null } }).sort({ 'ask.at': -1 }).limit(LIST_MAX).lean(),
+    Chat.find({ ...scope, last: { $ne: null } }).sort({ 'last.at': -1 }).limit(LIST_MAX).lean(),
+    Chat.find({ ...scope, ask: { $ne: null } }).sort({ 'ask.at': -1 }).limit(LIST_MAX).lean(),
   ]);
   const chats = [...new Map([...recent, ...waiting].map((c) => [String(c.user), c])).values()]
     .sort((a, b) => +new Date(b.last?.at || 0) - +new Date(a.last?.at || 0));
   const ids = chats.map((c) => c.user);
-  const [users, trips] = await Promise.all([User.find({ _id: { $in: ids } }).select('name email phone').lean(), tripsOf(ids)]);
+  const [users, trips] = await Promise.all([User.find({ _id: { $in: ids } }).select('name email phone').lean(), tripsOf(ids, req.admin)]);
   const byId = new Map(users.map((u) => [String(u._id), u]));
   // A deleted customer's chat waits in the background until they are restored.
   sendSuccess(res, chats.flatMap((c) => {
@@ -47,7 +50,7 @@ export const getChat = async (req: AdminRequest, res: Response): Promise<void> =
   const user = await findUser(req, res);
   if (!user) return;
   const [chat, trips, messages] = await Promise.all([
-    Chat.findOne({ user: user._id }).lean(), tripsOf([user._id]), listMessages(user._id, req.query.after, true),
+    Chat.findOne({ user: user._id }).lean(), tripsOf([user._id], req.admin), listMessages(user._id, req.query.after, true),
   ]);
   sendSuccess(res, { customer: card(user, chat as unknown as IChat, trips), messages });
 };
@@ -71,7 +74,7 @@ export const sendChatFile = async (req: AdminRequest, res: Response): Promise<vo
 };
 
 export const getChatFile = async (req: AdminRequest, res: Response): Promise<void> => {
-  const url = isValidObjectId(req.params.userId) ? await fileLink(req.params.userId, req.params.id, true) : '';
+  const url = isValidObjectId(req.params.userId) && await maySeeCustomer(req.admin, req.params.userId) ? await fileLink(req.params.userId, req.params.id, true) : '';
   if (!url) { sendError(res, 'File not found', 404); return; }
   sendSuccess(res, { url });
 };
@@ -79,7 +82,7 @@ export const getChatFile = async (req: AdminRequest, res: Response): Promise<voi
 /** Clears the waiting mark, but only for the message that was on the screen. */
 export const markAnswered = async (req: AdminRequest, res: Response): Promise<void> => {
   const at = new Date(String(req.body?.at));
-  if (!isValidObjectId(req.params.userId) || Number.isNaN(at.getTime())) { sendError(res, 'Chat not found', 404); return; }
+  if (!isValidObjectId(req.params.userId) || Number.isNaN(at.getTime()) || !(await maySeeCustomer(req.admin, req.params.userId))) { sendError(res, 'Chat not found', 404); return; }
   await Chat.updateOne({ user: req.params.userId, 'ask.at': at }, { $set: { ask: null } });
   sendSuccess(res, null, 'Marked as answered');
 };

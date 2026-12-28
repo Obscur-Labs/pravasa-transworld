@@ -14,8 +14,8 @@ export function CommandPalette() {
   const { open, setOpen, toggle } = useCommandPaletteStore();
   const router = useRouter();
   const { logout } = useAdminAuthStore();
-  const { can, isSuperAdmin } = usePermissions();
-  const pages = allNavItems.filter((i) => (i.superAdminOnly ? isSuperAdmin : !i.module || can(i.module)));
+  const { mayOpen } = usePermissions();
+  const pages = allNavItems.filter(mayOpen);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

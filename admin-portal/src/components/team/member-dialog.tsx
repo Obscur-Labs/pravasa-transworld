@@ -17,7 +17,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   member: TeamMember | null;
   roles: AdminRole[];
-  /** The signed-in super admin, who can't demote or disable themselves. */
+  /** The signed-in admin, who can't demote or disable themselves. */
   selfId: string;
   onSaved: (member: TeamMember) => void;
 }
@@ -50,8 +50,11 @@ export function MemberDialog({ open, onOpenChange, member, roles, selfId, onSave
           name: member.name, username: member.username, password: '', phone: member.phone, email: member.email,
           role: member.role?._id ?? '', isSuperAdmin: member.isSuperAdmin, isActive: member.isActive,
         }
-      : { ...empty, password: generatePassword(), role: roles[0]?._id ?? '' });
+      : { ...empty, password: generatePassword(), role: roles.find((r) => r.key)?._id ?? '' });
   }, [open, member, roles]);
+
+  // Somebody can keep a role from before, but nobody new gets one.
+  const choices = roles.filter((r) => r.key || r._id === member?.role?._id);
 
   const selectedRole = roles.find((r) => r._id === form.role);
   const creating = !member;
@@ -85,7 +88,7 @@ export function MemberDialog({ open, onOpenChange, member, roles, selfId, onSave
       onSaved(r.data.data);
       onOpenChange(false);
       toast({
-        title: inviting ? `Invite sent to ${form.email.trim()}` : creating ? 'Team member added' : 'Team member saved',
+        title: inviting ? `Invite sent to ${form.email.trim()}` : creating ? 'Team member added' : r.data.message || 'Team member saved',
         description: inviting ? 'The link to set a password works for 7 days.'
           : form.password ? `Share the password with ${form.name.split(' ')[0]}. They will be asked to change it.` : undefined,
         variant: 'success',
@@ -150,28 +153,18 @@ export function MemberDialog({ open, onOpenChange, member, roles, selfId, onSave
           </div>
           )}
 
-          <label className={`flex items-start gap-3 rounded-xl border p-3 ${form.isSuperAdmin ? 'border-warning/40 bg-warning/5' : 'border-border'} ${isSelf ? 'opacity-60' : 'cursor-pointer'}`}>
-            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.isSuperAdmin} disabled={isSelf}
-              onChange={(e) => setForm({ ...form, isSuperAdmin: e.target.checked })} />
-            <span>
-              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Crown className="w-3.5 h-3.5 text-warning" />Super admin</span>
-              <span className="block text-xs text-muted-foreground">Full access to every module, plus managing the team and roles.</span>
-            </span>
-          </label>
-
-          {!form.isSuperAdmin && (
-            <div className="space-y-1.5">
-              <Label htmlFor="m-role">Role</Label>
-              {roles.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Create a role first on the Roles tab.</p>
-              ) : (
-                <NativeSelect id="m-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                  {roles.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
-                </NativeSelect>
-              )}
-              {selectedRole && <PermissionList permissions={selectedRole.permissions} className="pt-1" />}
-            </div>
-          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="m-role">Role</Label>
+            <NativeSelect id="m-role" value={form.isSuperAdmin ? 'admin' : form.role} disabled={isSelf}
+              onChange={(e) => setForm({ ...form, isSuperAdmin: e.target.value === 'admin', role: e.target.value === 'admin' ? '' : e.target.value })}>
+              {!form.isSuperAdmin && !form.role && <option value="">Choose a role</option>}
+              {choices.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
+              <option value="admin">Admin, full access</option>
+            </NativeSelect>
+            {form.isSuperAdmin
+              ? <p className="flex items-center gap-1.5 text-xs text-warning"><Crown className="h-3.5 w-3.5" />Opens and changes everything, and manages the team.</p>
+              : selectedRole && <><p className="text-xs text-muted-foreground">{selectedRole.description}</p><PermissionList permissions={selectedRole.permissions} className="pt-1" /></>}
+          </div>
 
           {!creating && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">

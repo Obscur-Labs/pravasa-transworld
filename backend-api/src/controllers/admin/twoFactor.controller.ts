@@ -21,7 +21,7 @@ export const startTwoFactor = async (req: AdminRequest, res: Response): Promise<
 };
 
 export const enableTwoFactor = async (req: AdminRequest, res: Response): Promise<void> => {
-  const admin = await Admin.findById(req.admin!._id).select('+twoFactorPendingSecret').populate('role', 'name permissions');
+  const admin = await Admin.findById(req.admin!._id).select('+twoFactorPendingSecret').populate('role', 'name key permissions');
   if (!admin?.twoFactorPendingSecret) { sendError(res, 'Start the setup again'); return; }
   const secret = decryptData(admin.twoFactorPendingSecret);
   if (!verifyTotp(secret, req.body?.code)) { sendError(res, 'That code is not right. Check the time on your phone and try again.'); return; }
@@ -37,7 +37,7 @@ export const enableTwoFactor = async (req: AdminRequest, res: Response): Promise
 };
 
 async function checkCurrentCode(adminId: unknown, code: unknown) {
-  const admin = await Admin.findById(adminId).select('+twoFactorSecret').populate('role', 'name permissions');
+  const admin = await Admin.findById(adminId).select('+twoFactorSecret').populate('role', 'name key permissions');
   if (!admin?.twoFactorEnabled || !admin.twoFactorSecret) return { error: 'Two-factor sign-in is not on' };
   if (!verifyTotp(decryptData(admin.twoFactorSecret), code)) return { error: 'That code is not right' };
   return { admin };

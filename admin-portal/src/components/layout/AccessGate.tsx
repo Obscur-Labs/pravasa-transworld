@@ -1,6 +1,7 @@
 'use client';
+import { useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Eye, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { navItemForPath } from '@/config/nav';
@@ -15,10 +16,14 @@ import { useAdminAuthStore } from '@/store/auth.store';
  */
 export function AccessGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { can, isSuperAdmin } = usePermissions();
+  const router = useRouter();
+  const { can, mayOpen, home } = usePermissions();
   const mustChangePassword = useAdminAuthStore((s) => !!s.admin?.mustChangePassword);
   const twoFactorRequired = useAdminAuthStore((s) => !!s.admin?.twoFactorRequired);
   const item = navItemForPath(pathname);
+  // Everyone lands on the dashboard after signing in; who has none goes to their own first page.
+  const elsewhere = pathname === '/dashboard' && home !== pathname;
+  useEffect(() => { if (elsewhere) router.replace(home); }, [elsewhere, home, router]);
 
   // The team requires 2FA: the server refuses everything but the profile until it's on.
   if (twoFactorRequired && pathname !== '/profile') {
@@ -34,7 +39,8 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const blocked = item && (item.superAdminOnly ? !isSuperAdmin : item.module && !can(item.module));
+  if (elsewhere) return null;
+  const blocked = item && !mayOpen(item);
   if (blocked) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
@@ -42,7 +48,7 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
           <Lock className="h-5 w-5 text-muted-foreground" />
         </span>
         <h1 className="mt-4 text-lg font-semibold text-foreground">You don&apos;t have access to {item!.label}</h1>
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">Ask your super admin to add it to your role if you need it.</p>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">Your role does not include it. Ask an admin if you need it.</p>
         <Button asChild variant="outline" className="mt-5"><Link href="/profile">See my access</Link></Button>
       </div>
     );

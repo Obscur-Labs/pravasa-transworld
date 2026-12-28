@@ -176,7 +176,7 @@ export default function AdminLoginPage() {
         )}
 
         <p className="text-center text-xs text-white/60 mt-4">
-          Forgot your password? Ask your super admin to reset it.
+          Forgot your password? Ask an admin to reset it.
         </p>
       </div>
     </div>

@@ -15,6 +15,7 @@ import { getPendingPayments } from '@/lib/api';
 import { useSocket } from '@/components/providers/SocketProvider';
 import { PaymentProofLink } from '@/components/shared/payment-proof-link';
 import { PAYMENT_METHOD_LABELS, deadlineLabel, formatCurrency, formatDateTimeIST, timeAgo } from '@/lib/utils';
+import { usePermissions } from '@/lib/usePermissions';
 import { paidFor } from '@/lib/bookings';
 import type { PaymentQueueTab, PendingPayment } from '@/types';
 
@@ -34,6 +35,7 @@ const deadlineOf = (p: PendingPayment, hours: number) =>
   p.verifyBy || (p.submittedAt ? new Date(new Date(p.submittedAt).getTime() + hours * HOUR).toISOString() : null);
 
 export default function PaymentVerificationPage() {
+  const { can } = usePermissions();
   const [payments, setPayments] = useState<PendingPayment[]>([]);
   const [hours, setHours] = useState(24);
   const [upiId, setUpiId] = useState('');
@@ -85,9 +87,9 @@ export default function PaymentVerificationPage() {
         description={`Match each payment customers sent with the bank statement${upiId ? ` (UPI ${upiId})` : ''} within ${hours} hours. See what is left to collect, and every payment by month.`}
         action={
           <div className="flex gap-2">
-            <Button variant="outline" asChild>
+            {can('paymentSettings') && <Button variant="outline" asChild>
               <Link href="/payment-config"><Settings2 className="w-4 h-4 mr-2" />Payment Settings</Link>
-            </Button>
+            </Button>}
             <Button variant="outline" onClick={load} disabled={loading}>
               <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />Refresh
             </Button>
@@ -147,7 +149,7 @@ export default function PaymentVerificationPage() {
                     <div className="col-span-2 sm:col-span-1 min-w-0">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{p.booking ? 'Booking' : 'Application'}</p>
                       {on ? (
-                        <Link href={on.href} className="font-semibold text-foreground hover:underline font-mono">
+                        <Link href={can(on.kind) ? on.href : `/payments/${on.kind}/${on.id}`} className="font-semibold text-foreground hover:underline font-mono">
                           {on.ref}
                         </Link>
                       ) : <p className="text-muted-foreground">Deleted</p>}

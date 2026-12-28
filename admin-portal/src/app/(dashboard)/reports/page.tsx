@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { BarChart3, Download, FileSpreadsheet, IndianRupee, Loader2, Receipt, Timer, Users } from 'lucide-react';
+import { BarChart3, Briefcase, Download, FileSpreadsheet, IndianRupee, Loader2, Receipt, Timer, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,14 +10,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from '@/components/ui/use-toast';
+import { WorkView } from '@/components/shared/work-report';
 import { EmptyState } from '@/components/ui/empty-state';
-import { downloadGstRegisterCsv, getAgentReport, getGstRegister, getRevenueReport, getSlaReport } from '@/lib/api';
+import { downloadGstRegisterCsv, getAgentReport, getGstRegister, getRevenueReport, getSlaReport, getWorkReport } from '@/lib/api';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
 import { STATUS_LABELS } from '@/types';
 import type { ApplicationStatus } from '@/types';
 
-type Tab = 'revenue' | 'gst' | 'agents' | 'sla';
+type Tab = 'work' | 'revenue' | 'gst' | 'agents' | 'sla';
 const TABS: { key: Tab; label: string; icon: typeof IndianRupee }[] = [
+  { key: 'work', label: 'Business', icon: Briefcase },
   { key: 'revenue', label: 'Revenue', icon: IndianRupee },
   { key: 'gst', label: 'GST register', icon: Receipt },
   { key: 'agents', label: 'B2B agents', icon: Users },
@@ -46,7 +48,7 @@ const money = (n: number) => formatCurrency(n);
 const twoDp = (n: number) => `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
 
 export default function ReportsPage() {
-  const [tab, setTab] = useState<Tab>('revenue');
+  const [tab, setTab] = useState<Tab>('work');
   const options = useMemo(presets, []);
   const [range, setRange] = useState({ from: options[0].from, to: options[0].to });
   const [data, setData] = useState<any>(null);
@@ -57,7 +59,7 @@ export default function ReportsPage() {
     if (!range.from || !range.to || range.from > range.to) return;
     let stale = false;
     setLoading(true);
-    const fetcher = { revenue: getRevenueReport, gst: getGstRegister, agents: getAgentReport, sla: getSlaReport }[tab];
+    const fetcher = { work: getWorkReport, revenue: getRevenueReport, gst: getGstRegister, agents: getAgentReport, sla: getSlaReport }[tab];
     fetcher(range)
       .then((r) => { if (!stale) setData(r.data.data); })
       .catch(() => { if (!stale) { setData(null); toast({ title: 'Could not load the report', variant: 'destructive' }); } })
@@ -86,7 +88,7 @@ export default function ReportsPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto">
       <PageHeader
         title="Reports"
-        description="Revenue from verified payments, the GST register for filing, B2B agent business and how long processing takes. All dates are IST."
+        description="What the team opened, delivered and earned, revenue from verified payments, the GST register for filing, B2B agent business and how long processing takes. All dates are IST."
         action={tab === 'gst' ? (
           <Button variant="outline" onClick={downloadCsv} disabled={downloading || !data?.rows?.length}>
             {downloading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 mr-2" />}Export CSV (GSTR-1)
@@ -94,8 +96,8 @@ export default function ReportsPage() {
         ) : undefined}
       />
 
-      <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-5">
-        <div role="tablist" className="flex gap-1 bg-muted rounded-xl p-1 w-fit overflow-x-auto">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center gap-3 mb-5">
+        <div role="tablist" className="flex gap-1 bg-muted rounded-xl p-1 w-fit max-w-full overflow-x-auto">
           {TABS.map(({ key, label, icon: Icon }) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setData(null); setTab(key); }}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${tab === key ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
@@ -103,7 +105,7 @@ export default function ReportsPage() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+        <div className="flex flex-wrap items-center gap-2 2xl:ml-auto">
           {options.map((o) => (
             <Button key={o.label} size="sm" variant={range.from === o.from && range.to === o.to ? 'default' : 'outline'} onClick={() => setRange({ from: o.from, to: o.to })}>
               {o.label}
@@ -119,7 +121,7 @@ export default function ReportsPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
           <Skeleton className="h-72" />
         </div>
-      ) : tab === 'revenue' ? <RevenueView data={data} /> : tab === 'gst' ? <GstView data={data} /> : tab === 'agents' ? <AgentsView data={data} /> : <SlaView data={data} />}
+      ) : tab === 'work' ? <WorkView data={data} /> : tab === 'revenue' ? <RevenueView data={data} /> : tab === 'gst' ? <GstView data={data} /> : tab === 'agents' ? <AgentsView data={data} /> : <SlaView data={data} />}
     </div>
   );
 }

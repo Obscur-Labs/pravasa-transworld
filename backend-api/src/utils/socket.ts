@@ -2,7 +2,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import jwt from 'jsonwebtoken';
 import { jwtSecret } from '../config/env';
-import Admin from '../models/Admin';
+import Admin, { roleKey } from '../models/Admin';
 import User from '../models/User';
 
 let io: SocketIOServer;
@@ -10,6 +10,8 @@ let io: SocketIOServer;
 interface SocketUser {
   id: string;
   role: 'user' | 'admin';
+  /** Fixed role of a staff member, empty for admins. */
+  staff?: string;
 }
 
 export const initSocket = (server: HttpServer) => {
@@ -31,12 +33,11 @@ export const initSocket = (server: HttpServer) => {
       const decoded = jwt.verify(token, jwtSecret()) as { id: string; role?: string };
       const role: SocketUser['role'] = decoded.role === 'admin' ? 'admin' : 'user';
       // A valid token is not enough: the account may have been deleted or deactivated since.
-      const exists = role === 'admin'
-        ? await Admin.exists({ _id: decoded.id, isActive: true })
-        : await User.exists({ _id: decoded.id, isActive: true });
+      const admin = role === 'admin' ? await Admin.findOne({ _id: decoded.id, isActive: true }).populate('role', 'name key permissions') : null;
+      const exists = role === 'admin' ? admin : await User.exists({ _id: decoded.id, isActive: true });
       if (!exists) return next(new Error('Authentication error'));
 
-      (socket as any).user = { id: decoded.id, role };
+      (socket as any).user = { id: decoded.id, role, staff: admin ? roleKey(admin) : '' };
       next();
     } catch {
       next(new Error('Authentication error'));
@@ -47,8 +48,12 @@ export const initSocket = (server: HttpServer) => {
     const user = (socket as any).user as SocketUser;
     
     if (user.role === 'admin') {
-      socket.join('admin_room');
-      console.log(`Admin connected and joined admin_room: ${socket.id}`);
+      // staff_room only hears that something changed. The rooms with names and texts are for
+      // people who see everyone's work: not for experts, and chats not for sales.
+      socket.join(['staff_room', `admin_${user.id}`]);
+      if (user.staff !== 'expert') socket.join('admin_room');
+      if (!['expert', 'sales'].includes(user.staff || '')) socket.join('admin_chats');
+      console.log(`Admin connected: ${socket.id}`);
     } else {
       socket.join(`user_${user.id}`);
       console.log(`User connected and joined user_${user.id}: ${socket.id}`);

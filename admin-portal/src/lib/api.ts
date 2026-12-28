@@ -52,8 +52,10 @@ type ReportRange = { from: string; to: string };
 export const getRevenueReport = (params: ReportRange) => api.get('/admin/reports/revenue', { params });
 export const getGstRegister = (params: ReportRange) => api.get('/admin/reports/gst', { params });
 export const downloadGstRegisterCsv = (params: ReportRange) => api.get('/admin/reports/gst.csv', { params, responseType: 'blob' });
+export const getWorkReport = (params: ReportRange) => api.get('/admin/reports/work', { params });
 export const getAgentReport = (params: ReportRange) => api.get('/admin/reports/agents', { params });
 export const getSlaReport = (params: ReportRange) => api.get('/admin/reports/sla', { params });
+export const getInquiryAssignees = () => api.get('/admin/inquiries/assignees');
 export const getApplicationAssignees = () => api.get('/admin/applications/assignees');
 export const exportApplicationsCsv = (params: object) => api.get('/admin/applications/export.csv', { params, responseType: 'blob' });
 export const bulkAssignApplications = (ids: string[], assignee: string | null) => api.post('/admin/applications/bulk/assign', { ids, assignee });
@@ -69,10 +71,8 @@ export const getAdminProfile = () => api.get('/admin/profile');
 export const updateAdminProfile = (data: { name: string; phone: string; email: string }) => api.put('/admin/profile', data);
 export const changeOwnPassword = (data: { currentPassword: string; newPassword: string }) => api.put('/admin/profile/password', data);
 
-// Team & Roles (super admin only)
+// Team & Roles (admins only)
 export const getTeamRoles = () => api.get('/admin/team/roles');
-export const createTeamRole = (data: Record<string, unknown>) => api.post('/admin/team/roles', data);
-export const updateTeamRole = (id: string, data: Record<string, unknown>) => api.put(`/admin/team/roles/${id}`, data);
 export const deleteTeamRole = (id: string) => api.delete(`/admin/team/roles/${id}`);
 export const getTeamMembers = () => api.get('/admin/team/members');
 export const getTeamMember = (id: string) => api.get(`/admin/team/members/${id}`);
@@ -188,7 +188,9 @@ export const uploadVisaFile = (id: string, formData: FormData) =>
 export type MoneyKind = 'applications' | 'bookings';
 export const recordMoney = (kind: MoneyKind, id: string, data: { kind: 'in' | 'back'; amount: number; method: string; reference: string; note: string; version: number }) =>
   api.post(`/admin/${kind}/${id}/money`, data);
-export const setDiscount = (kind: MoneyKind, id: string, data: { discount: number; note: string; version: number }) =>
+export const getMoney = (kind: MoneyKind, id: string) => api.get(`/admin/payments/of/${kind}/${id}`);
+/** `discount` in rupees, or a promo `code` that counts it. */
+export const setDiscount = (kind: MoneyKind, id: string, data: { discount?: number; code?: string; note: string; version: number }) =>
   api.put(`/admin/${kind}/${id}/discount`, data);
 export const requestCourier = (id: string, data: { requested: boolean; instructions?: string; address?: string }) =>
   api.put(`/admin/applications/${id}/courier`, data);
@@ -317,7 +319,34 @@ export const updateNotificationPreferences = (muted: string[]) => api.put('/admi
 export const getApplicationNotes = (id: string) => api.get(`/admin/applications/${id}/notes`);
 export const addApplicationNote = (id: string, data: { text: string; mentions: string[] }) => api.post(`/admin/applications/${id}/notes`, data);
 
+// Accounts
+export const getBooks = () => api.get('/admin/books');
+export const addBooksCompany = (data: object) => api.post('/admin/books/companies', data);
+export const pickBooksCompany = (id: string) => api.post('/admin/books/companies/pick', { id });
+export const updateBooksCompany = (data: object) => api.put('/admin/books/company', data);
+export const getBooksForm = () => api.get('/admin/books/form');
+export const getBooksDraft = (no: string) => api.get(`/admin/books/draft/${encodeURIComponent(no)}`);
+export const getBooksCosts = (no: string) => api.get(`/admin/books/costs/${encodeURIComponent(no)}`);
+export const getBooksLedgers = () => api.get('/admin/books/ledgers');
+export const getBooksLedger = (id: string, params: { from?: string; to?: string }) => api.get(`/admin/books/ledgers/${id}`, { params });
+export const saveBooksLedger = (id: string, data: object) => (id ? api.put(`/admin/books/ledgers/${id}`, data) : api.post('/admin/books/ledgers', data));
+export const getBooksEntries = (month: string) => api.get('/admin/books/entries', { params: { month } });
+export const getBooksEntry = (id: string) => api.get(`/admin/books/entries/${id}`);
+export const addBooksEntry = (data: object) => api.post('/admin/books/entries', data);
+export const cancelBooksEntry = (id: string, reason: string) => api.post(`/admin/books/entries/${id}/cancel`, { reason });
+export const getBooksPaper = (id: string) => api.get(`/admin/books/entries/${id}/paper`);
+export const addBooksPaper = (id: string, file: File) => {
+  const data = new FormData();
+  data.append('file', file);
+  return api.post(`/admin/books/entries/${id}/paper`, data, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+export const getBooksStatements = (params: { from: string; to: string }) => api.get('/admin/books/statements', { params });
+export const getBooksGst = (month: string) => api.get('/admin/books/gst', { params: { month } });
+export const getBooksFiles = (params: { from: string; to: string }) => api.get('/admin/books/files', { params });
+
 // B2B agents
+export const payAgent = (id: string, data: object) => api.post(`/admin/agents/${id}/payouts`, data);
+export const setApplicationAgent = (id: string, agent: string) => api.put(`/admin/applications/${id}/agent`, { agent: agent || null });
 export const getAgents = () => api.get('/admin/agents');
 export const createAgent = (data: object) => api.post('/admin/agents', data);
 export const updateAgent = (id: string, data: object) => api.put(`/admin/agents/${id}`, data);

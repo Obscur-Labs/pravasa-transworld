@@ -229,6 +229,11 @@ export interface IApplication extends Document {
   discount: number;
   discountNote: string;
   discountAt: Date | null;
+  /** Promo code staff used for the discount. */
+  staffPromo?: string;
+  /** Agent who sent this customer, and their commission percent on that day. Only for staff. */
+  agent?: mongoose.Types.ObjectId | null;
+  agentPct?: number;
   /** Goes up with every change to the money, so two people cannot save over each other. */
   moneyVersion: number;
   /** Staff chose to send the file before it was paid, so the payment stays open. */
@@ -410,6 +415,9 @@ const ApplicationSchema = new Schema<IApplication>(
     // Staff only, so customer responses never carry it.
     discountNote: { type: String, default: '', select: false },
     discountAt: { type: Date, default: null },
+    staffPromo: { type: String, select: false },
+    agent: { type: Schema.Types.ObjectId, ref: 'User', select: false },
+    agentPct: { type: Number, select: false },
     moneyVersion: { type: Number, default: 0 },
     startedUnpaid: { type: Boolean, default: false },
     assignedTo: { type: Schema.Types.ObjectId, ref: 'Admin', default: null, index: true },

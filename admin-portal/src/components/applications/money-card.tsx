@@ -29,12 +29,13 @@ type Open = 'in' | 'back' | 'discount' | null;
 
 /** Price, discount, paid and left of one application or booking, with every payment under it. */
 export function MoneyCard({ kind = 'applications', application, money, payments, onDone }: {
-  kind?: MoneyKind; application: Pick<Application, '_id' | 'referenceId' | 'moneyVersion' | 'discountNote'>; money: Money; payments: Payment[]; onDone: () => void;
+  kind?: MoneyKind; application: Pick<Application, '_id' | 'referenceId' | 'moneyVersion' | 'discountNote' | 'staffPromo'>; money: Money; payments: Payment[]; onDone: () => void;
 }) {
   const { can } = usePermissions();
   const manage = can('payments', 'manage');
   const [open, setOpen] = useState<Open>(null);
   const [amount, setAmount] = useState('');
+  const [code, setCode] = useState('');
   const [method, setMethod] = useState('cash');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -47,7 +48,7 @@ export function MoneyCard({ kind = 'applications', application, money, payments,
   const checking = payments.some((p) => p.status === 'awaiting_verification');
   const lines: [string, number][] = [
     ['Price with GST', money.price],
-    ...(money.discount ? [['Discount', -money.discount] as [string, number]] : []),
+    ...(money.discount ? [[application.staffPromo ? `Discount, code ${application.staffPromo}` : 'Discount', -money.discount] as [string, number]] : []),
     ...(money.promo ? [['Promo code', -money.promo] as [string, number]] : []),
     ...(money.paid ? [['Paid', money.paid] as [string, number]] : []),
     ...(money.returned ? [['Returned', money.returned] as [string, number]] : []),
@@ -57,6 +58,7 @@ export function MoneyCard({ kind = 'applications', application, money, payments,
     setOpen(next);
     setAmount(String(next === 'in' ? money.due : next === 'back' ? money.extra || held : money.discount || ''));
     setReference('');
+    setCode('');
     setNote(next === 'discount' ? application.discountNote || '' : '');
   };
 
@@ -79,7 +81,7 @@ export function MoneyCard({ kind = 'applications', application, money, payments,
     e.preventDefault();
     const version = application.moneyVersion || 0;
     run(() => open === 'discount'
-      ? setDiscount(kind, application._id, { discount: Number(amount || 0), note, version })
+      ? setDiscount(kind, application._id, { ...(code.trim() ? { code: code.trim() } : { discount: Number(amount || 0) }), note, version })
       : recordMoney(kind, application._id, { kind: open as 'in' | 'back', amount: Number(amount), method, reference, note, version }),
     () => setOpen(null));
   };
@@ -126,9 +128,15 @@ export function MoneyCard({ kind = 'applications', application, money, payments,
           <form onSubmit={save} className="space-y-3 rounded-lg border border-border p-3">
             <div>
               <Label htmlFor="money-amount">{open === 'in' ? 'Received, ₹' : open === 'back' ? 'Returned, ₹' : 'Discount on the whole price, ₹'}</Label>
-              <Input id="money-amount" autoFocus className="mt-1" inputMode="decimal" value={amount}
+              <Input id="money-amount" autoFocus className="mt-1" inputMode="decimal" value={amount} disabled={open === 'discount' && !!code.trim()}
                 onChange={(e) => setAmount(e.target.value.replace(open === 'discount' ? /\D/g : /[^\d.]/g, ''))} />
             </div>
+            {open === 'discount' && (
+              <div>
+                <Label htmlFor="money-code">Or a promo code</Label>
+                <Input id="money-code" className="mt-1 uppercase" maxLength={30} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+              </div>
+            )}
             {open !== 'discount' && (open === 'back' && onCredit ? (
               <p className="text-sm text-muted-foreground">This was billed on credit, so it goes back to the agent account.</p>
             ) : (

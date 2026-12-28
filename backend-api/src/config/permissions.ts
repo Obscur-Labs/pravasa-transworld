@@ -12,6 +12,7 @@ export const ADMIN_MODULES = [
   { key: 'reports', label: 'Reports', viewOnly: true },
   { key: 'applications', label: 'Applications' },
   { key: 'payments', label: 'Payments' },
+  { key: 'accounts', label: 'Accounts' },
   { key: 'chat', label: 'Chat' },
   { key: 'bookings', label: 'Travel Bookings' },
   { key: 'tours', label: 'Tours' },
@@ -31,6 +32,23 @@ export const ADMIN_MODULES = [
 
 export type ModuleKey = (typeof ADMIN_MODULES)[number]['key'];
 export type Permissions = Partial<Record<ModuleKey, AccessLevel>>;
+
+/** The fixed roles of the team. The fourth one, Admin, is a super admin and can do everything. */
+export const STAFF_ROLES = [
+  {
+    key: 'expert', name: 'Visa expert', description: 'Works on the applications and bookings given to them, and chats with those customers',
+    permissions: { dashboard: 'view', applications: 'manage', bookings: 'manage', chat: 'manage', countries: 'view', tours: 'view' },
+  },
+  {
+    key: 'sales', name: 'Sales', description: 'Inquiries, customers, and chat with people who have no application yet',
+    permissions: { inquiries: 'manage', customers: 'manage', chat: 'manage', countries: 'view', tours: 'view' },
+  },
+  {
+    key: 'accounts', name: 'Accounts', description: 'Payments, customers and reports, and the accounts when an admin opens them',
+    permissions: { payments: 'manage', accounts: 'manage', customers: 'view', reports: 'view' },
+  },
+] as const satisfies readonly { key: string; name: string; description: string; permissions: Permissions }[];
+export type StaffRoleKey = (typeof STAFF_ROLES)[number]['key'];
 
 export const MODULE_KEYS = ADMIN_MODULES.map((m) => m.key) as ModuleKey[];
 export const moduleLabel = (key: ModuleKey) => ADMIN_MODULES.find((m) => m.key === key)!.label;

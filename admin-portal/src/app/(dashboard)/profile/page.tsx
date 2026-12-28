@@ -147,7 +147,7 @@ export default function ProfilePage() {
           <Card className="p-5">
             <h3 className="font-semibold text-foreground">Your access</h3>
             <p className="text-xs text-muted-foreground mt-0.5 mb-3">
-              {profile.isSuperAdmin ? 'Super admin: full access to every module, plus Team & Roles.' : 'Set by your role. Ask a super admin to change it.'}
+              {profile.isSuperAdmin ? 'Admin: full access to every module, plus Team & Roles.' : 'Set by your role. Ask an admin to change it.'}
             </p>
             <PermissionList permissions={profile.permissions} />
           </Card>
@@ -155,7 +155,7 @@ export default function ProfilePage() {
           <Card>
             <div className="p-5 pb-3">
               <h3 className="font-semibold text-foreground">Recent sign-ins</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Don&apos;t recognise one? Change your password and tell a super admin.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Don&apos;t recognise one? Change your password and tell an admin.</p>
             </div>
             {signIns.length === 0 ? (
               <p className="px-5 pb-5 text-sm text-muted-foreground">No sign-ins recorded yet.</p>
@@ -184,7 +184,7 @@ export default function ProfilePage() {
                 <div className="space-y-1.5">
                   <Label htmlFor="username">Username</Label>
                   <Input id="username" value={profile.username} disabled className="font-mono" />
-                  <p className="text-xs text-muted-foreground">Only a super admin can change it.</p>
+                  <p className="text-xs text-muted-foreground">Only an admin can change it.</p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="email">Email <span className="font-normal text-muted-foreground">(optional)</span></Label>

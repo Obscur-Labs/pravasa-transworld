@@ -20,7 +20,6 @@ import { PermissionList } from '@/components/shared/permission-list';
 import { SignInList } from '@/components/shared/sign-in-list';
 import { NativeSelect } from '@/components/ui/native-select';
 import { MemberDialog } from '@/components/team/member-dialog';
-import { RoleDialog } from '@/components/team/role-dialog';
 import {
   deleteTeamMember, deleteTeamRole, getTeamMember, getTeamMembers, getTeamRoles, getTeamSettings, getTeamSignIns,
   remindTeamMember, resendTeamInvite, resetMemberTwoFactor, updateTeamSettings,
@@ -32,6 +31,23 @@ import type { ActivityLog, AdminRole, LoginEvent, TeamMember } from '@/types';
 
 type Tab = 'members' | 'roles' | 'signins';
 
+function RoleCard({ role, onDelete }: { role: AdminRole; onDelete?: () => void }) {
+  return (
+    <Card className="flex flex-col p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate font-semibold text-foreground">{role.name}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {role.memberCount} member{role.memberCount === 1 ? '' : 's'}{role.description && <> &middot; {role.description}</>}
+          </p>
+        </div>
+        {onDelete && <Button variant="ghost" size="icon" aria-label={`Delete ${role.name}`} className="shrink-0 hover:text-destructive" onClick={onDelete}><Trash2 className="h-4 w-4" /></Button>}
+      </div>
+      <PermissionList permissions={role.permissions} className="mt-4" />
+    </Card>
+  );
+}
+
 export default function TeamPage() {
   const selfId = useAdminAuthStore((s) => s.admin?._id ?? '');
   const [tab, setTab] = useState<Tab>('members');
@@ -41,7 +57,6 @@ export default function TeamPage() {
   const [search, setSearch] = useState('');
 
   const [memberDialog, setMemberDialog] = useState<{ open: boolean; member: TeamMember | null }>({ open: false, member: null });
-  const [roleDialog, setRoleDialog] = useState<{ open: boolean; role: AdminRole | null }>({ open: false, role: null });
   const [removeMember, setRemoveMember] = useState<TeamMember | null>(null);
   const [removeRole, setRemoveRole] = useState<AdminRole | null>(null);
 
@@ -134,15 +149,11 @@ export default function TeamPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto">
       <PageHeader
         title="Team & Roles"
-        description="Who can sign in to the admin panel and what each person can open or change. Only super admins see this page."
+        description="Who can sign in to the admin panel and what each person can open or change. Only admins see this page."
         action={
           tab === 'members' ? (
             <Button onClick={() => setMemberDialog({ open: true, member: null })} disabled={loading}>
               <Plus className="w-4 h-4 mr-2" />Add member
-            </Button>
-          ) : tab === 'roles' ? (
-            <Button onClick={() => setRoleDialog({ open: true, role: null })}>
-              <Plus className="w-4 h-4 mr-2" />New role
             </Button>
           ) : undefined
         }
@@ -174,7 +185,7 @@ export default function TeamPage() {
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
         <div role="tablist" className="flex gap-1 bg-muted rounded-xl p-1 w-fit">
-          {([['members', 'Members', Users, members.length], ['roles', 'Roles', ShieldHalf, roles.length], ['signins', 'Sign-ins', LogIn, null]] as const).map(([key, label, Icon, count]) => (
+          {([['members', 'Members', Users, members.length], ['roles', 'Roles', ShieldHalf, roles.length + 1], ['signins', 'Sign-ins', LogIn, null]] as const).map(([key, label, Icon, count]) => (
             <button
               key={key}
               role="tab"
@@ -271,7 +282,7 @@ export default function TeamPage() {
                       </TableCell>
                       <TableCell>
                         {m.isSuperAdmin ? (
-                          <Badge variant="warning" className="gap-1"><Crown className="w-3 h-3" />Super Admin</Badge>
+                          <Badge variant="warning" className="gap-1"><Crown className="w-3 h-3" />Admin</Badge>
                         ) : (
                           <Badge variant="secondary">{m.roleName}</Badge>
                         )}
@@ -326,31 +337,27 @@ export default function TeamPage() {
             </Table>
           </Card>
         )
-      ) : shownRoles.length === 0 ? (
-        <EmptyState
-          icon={ShieldHalf}
-          title={roles.length ? 'No roles match your search' : 'No roles yet'}
-          description={roles.length ? undefined : 'Create a role, such as "Visa Executive", then give it to team members.'}
-        />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {shownRoles.map((r) => (
-            <Card key={r._id} className="p-5 flex flex-col">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-foreground truncate">{r.name}</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {r.memberCount} member{r.memberCount === 1 ? '' : 's'}{r.description && <> &middot; {r.description}</>}
-                  </p>
-                </div>
-                <div className="flex gap-1 shrink-0">
-                  <Button variant="ghost" size="icon" aria-label={`Edit ${r.name}`} onClick={() => setRoleDialog({ open: true, role: r })}><Pencil className="w-4 h-4" /></Button>
-                  <Button variant="ghost" size="icon" aria-label={`Delete ${r.name}`} className="hover:text-destructive" onClick={() => setRemoveRole(r)}><Trash2 className="w-4 h-4" /></Button>
-                </div>
+        <div className="space-y-8">
+          <div className="grid gap-4 md:grid-cols-2">
+            {(!s || 'admin'.includes(s)) && (
+              <Card className="p-5">
+                <h3 className="flex items-center gap-1.5 font-semibold text-foreground"><Crown className="h-4 w-4 text-warning" />Admin</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">{members.filter((m) => m.isSuperAdmin).length} member{members.filter((m) => m.isSuperAdmin).length === 1 ? '' : 's'} &middot; Opens and changes everything, gives work to people, and manages the team</p>
+                <p className="mt-4 text-sm text-muted-foreground">Only admins see supplier costs on an application, cancel entries in the accounts, and open the accounts for others.</p>
+              </Card>
+            )}
+            {shownRoles.filter((r) => r.key).map((r) => <RoleCard key={r._id} role={r} />)}
+          </div>
+          {shownRoles.some((r) => !r.key) && (
+            <section>
+              <h2 className="font-semibold text-foreground">Roles from before</h2>
+              <p className="mb-3 mt-0.5 text-sm text-muted-foreground">People with one of these keep their access. Give them one of the roles above, then delete the old one.</p>
+              <div className="grid gap-4 md:grid-cols-2">
+                {shownRoles.filter((r) => !r.key).map((r) => <RoleCard key={r._id} role={r} onDelete={() => setRemoveRole(r)} />)}
               </div>
-              <PermissionList permissions={r.permissions} className="mt-4" />
-            </Card>
-          ))}
+            </section>
+          )}
         </div>
       )}
 
@@ -373,7 +380,7 @@ export default function TeamPage() {
                     <p className="text-sm text-muted-foreground font-mono truncate">{m.username ? `@${m.username}` : 'No login yet'}</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {m.isSuperAdmin
-                        ? <Badge variant="warning" className="gap-1"><Crown className="w-3 h-3" />Super Admin</Badge>
+                        ? <Badge variant="warning" className="gap-1"><Crown className="w-3 h-3" />Admin</Badge>
                         : <Badge variant="secondary">{m.roleName}</Badge>}
                       <Badge variant={m.isActive ? 'success' : 'destructive'}>{m.isActive ? 'Active' : 'Disabled'}</Badge>
                       {m.mustChangePassword && <Badge variant="outline" className="gap-1"><KeyRound className="w-3 h-3" />Temp password</Badge>}
@@ -489,18 +496,12 @@ export default function TeamPage() {
         selfId={selfId}
         onSaved={() => load()}
       />
-      <RoleDialog
-        open={roleDialog.open}
-        onOpenChange={(open) => setRoleDialog((d) => ({ ...d, open }))}
-        role={roleDialog.role}
-        onSaved={() => load()}
-      />
 
       <ConfirmDialog
         open={!!removeMember}
         onOpenChange={(open) => !open && setRemoveMember(null)}
         title={`Remove ${removeMember?.name}?`}
-        description="They will lose access immediately. Their past actions stay in the activity log. This cannot be undone."
+        description="They will lose access immediately, and their open work goes back to unassigned. Their past actions stay in the activity log. This cannot be undone."
         confirmLabel="Remove member"
         onConfirm={async () => {
           if (!removeMember) return;

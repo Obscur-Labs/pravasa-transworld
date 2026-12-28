@@ -47,7 +47,7 @@ export default function TrashPage() {
   const [deleteTarget, setDeleteTarget] = useState<TrashItem | null>(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [retentionDays, setRetentionDays] = useState(30);
-  // Restoring is for anyone with trash access; destroying for good is super admin only.
+  // Restoring is for anyone with trash access; destroying for good is admin only.
   const { isSuperAdmin } = usePermissions();
 
   const load = () => {
@@ -122,7 +122,7 @@ export default function TrashPage() {
         <>
           <div className="flex items-start gap-2.5 p-3 mb-4 bg-warning/5 border border-warning/20 rounded-xl">
             <AlertTriangle className="w-4 h-4 text-warning flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-warning/90">Items here are removed from the live app and deleted automatically after {retentionDays} days. Restoring a visa type also re-links any applications that referenced it. Only a super admin can delete permanently.</p>
+            <p className="text-xs text-warning/90">Items here are removed from the live app and deleted automatically after {retentionDays} days. Restoring a visa type also re-links any applications that referenced it. Only an admin can delete permanently.</p>
           </div>
           <div className="bg-card rounded-2xl border border-border overflow-x-auto">
             <Table>
