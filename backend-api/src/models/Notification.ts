@@ -34,4 +34,10 @@ const NotificationSchema = new Schema<INotification>(
   { timestamps: true }
 );
 
+// Every update about an application also shows in the customer's chat.
+NotificationSchema.post('save', (n) => {
+  if (!n.application) return;
+  import('../services/chat.service').then(({ sayStep }) => sayStep(n.user, n.message, n.application)).catch((err) => console.error('Chat step failed', err));
+});
+
 export default mongoose.model<INotification>('Notification', NotificationSchema);

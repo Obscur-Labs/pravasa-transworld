@@ -1,7 +1,8 @@
 'use client';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuthStore } from '@/store/auth.store';
+import { getChatNews, markChatRead } from '@/lib/api';
 import { useToast } from '@/components/ui/use-toast';
 
 interface SocketContextType {
@@ -13,6 +14,11 @@ interface SocketContextType {
   deleteNotification: (id: string) => Promise<void>;
   deleteAllNotifications: () => Promise<void>;
   notifications: any[];
+  /** Chat messages from the team not read yet. */
+  chatNews: number;
+  /** Goes up when something new is in the chat. */
+  chatVersion: number;
+  markChatSeen: () => void;
 }
 
 const SocketContext = createContext<SocketContextType>({
@@ -24,6 +30,9 @@ const SocketContext = createContext<SocketContextType>({
   deleteNotification: async () => {},
   deleteAllNotifications: async () => {},
   notifications: [],
+  chatNews: 0,
+  chatVersion: 0,
+  markChatSeen: () => {},
 });
 
 export const useSocket = () => useContext(SocketContext);
@@ -31,8 +40,13 @@ export const useSocket = () => useContext(SocketContext);
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [chatNews, setChatNews] = useState(0);
+  const [chatVersion, setChatVersion] = useState(0);
   const { token, isAuthenticated } = useAuthStore();
   const { toast } = useToast();
+
+  const refreshChat = useCallback(() => { getChatNews().then((r) => setChatNews(r.data.data.news)).catch(() => {}); }, []);
+  const markChatSeen = useCallback(() => { markChatRead().then(() => setChatNews(0)).catch(() => {}); }, []);
 
   const fetchNotifications = async () => {
     if (!token) return;
@@ -113,10 +127,16 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         });
       });
 
+      socketInstance.on('chat_changed', () => { setChatVersion((v) => v + 1); refreshChat(); });
+
+      // Sockets don't run on every host, so the chat count also polls slowly.
+      refreshChat();
+      const poll = setInterval(refreshChat, 60 * 1000);
+
       setSocket(socketInstance);
-      return () => { socketInstance.disconnect(); };
+      return () => { clearInterval(poll); socketInstance.disconnect(); };
     }
-  }, [isAuthenticated, token]);
+  }, [isAuthenticated, token, refreshChat]);
 
   const unreadCount = Array.isArray(notifications)
     ? notifications.filter((n) => !n.read).length
@@ -124,7 +144,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <SocketContext.Provider
-      value={{ socket, notifications, unreadCount, fetchNotifications, markAsRead, markAllAsRead, deleteNotification, deleteAllNotifications }}
+      value={{ socket, notifications, unreadCount, fetchNotifications, markAsRead, markAllAsRead, deleteNotification, deleteAllNotifications, chatNews, chatVersion, markChatSeen }}
     >
       {children}
     </SocketContext.Provider>

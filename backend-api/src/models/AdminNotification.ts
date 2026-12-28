@@ -10,6 +10,7 @@ export type AdminNotificationType =
   | 'courier_shipped'
   | 'status_update'
   | 'mention'
+  | 'chat_message'
   | 'general';
 
 export interface IAdminNotification extends Document {

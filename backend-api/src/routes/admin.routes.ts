@@ -1,6 +1,6 @@
 import { asyncRouter } from '../utils/asyncRouter';
 import { adminProtect, requireModule, requireSuperAdmin } from '../middleware/adminAuth.middleware';
-import { upload, uploadDownload } from '../middleware/upload.middleware';
+import { upload, uploadApplicationDoc, uploadDownload } from '../middleware/upload.middleware';
 import * as countries from '../controllers/admin/countries.controller';
 import * as visaTypes from '../controllers/admin/visaTypes.controller';
 import * as apps from '../controllers/admin/applications.controller';
@@ -29,6 +29,8 @@ import * as payments from '../controllers/admin/payments.controller';
 import * as money from '../controllers/admin/money.controller';
 import * as ai from '../controllers/admin/ai.controller';
 import * as team from '../controllers/admin/team.controller';
+import * as chat from '../controllers/admin/chat.controller';
+import * as passports from '../controllers/admin/passports.controller';
 import * as badges from '../controllers/admin/badges.controller';
 import { aiLimiter } from '../middleware/rateLimiter';
 
@@ -77,6 +79,8 @@ router.route('/countries/:id').get(countries.getCountry).put(countries.updateCou
 router.patch('/countries/:id/toggle', countries.toggleCountryStatus);
 router.patch('/countries/:id/toggle-website', countries.toggleWebsiteVisibility);
 router.put('/countries/:id/web-content', countries.updateWebContent);
+router.get('/countries/:id/guide', countries.getGuide);
+router.put('/countries/:id/guide/:part', countries.updateGuide);
 router.post('/countries/:id/images', upload.single('image'), countries.uploadCountryImage);
 router.delete('/countries/:id/images', countries.removeCountryImage);
 
@@ -150,6 +154,20 @@ router.put('/applications/:id/dispatch', processing.updateDispatch);
 router.put('/applications/:id/parent-link', processing.updateParentLink);
 router.put('/applications/:id/embassy-reference', processing.updateEmbassyReference);
 router.route('/applications/:id/notes').get(notes.getNotes).post(notes.addNote);
+
+// Chat with customers
+router.use('/chats', requireModule('chat'));
+router.get('/chats', chat.getChats);
+router.get('/chats/:userId', chat.getChat);
+router.post('/chats/:userId/messages', chat.sendChat);
+router.post('/chats/:userId/files', uploadApplicationDoc.single('file'), chat.sendChatFile);
+router.get('/chats/:userId/files/:id', chat.getChatFile);
+router.post('/chats/:userId/answered', chat.markAnswered);
+
+// Passports that end soon
+router.use('/passports', requireModule('applications'));
+router.get('/passports', passports.getPassports);
+router.post('/passports/:userId/:id/remind', passports.remindPassport);
 
 // AI content writer
 router.post('/ai/generate', aiLimiter, ai.generateAiContent);

@@ -478,7 +478,7 @@ export default function ApplyPage() {
 
       const reqs = withDefaultPassport(selectedVisa.documentRequirements);
       // Count first so the progress bar knows the total.
-      const totalUploads = travelers.reduce((n, tr) => n + [...docsForTraveler(reqs, tr, formData), ...extraReqsFor(tr)].reduce((m, req) => {
+      const totalUploads = travelers.reduce((n, tr) => n + [...docsForTraveler(reqs, tr, formData, travelers), ...extraReqsFor(tr)].reduce((m, req) => {
         if (isPassportPair(req) && req.ocrEnabled !== false) {
           return m + (docSources[docKey(tr, req.name, '__front')] ? 1 : 0) + (docSources[docKey(tr, req.name, '__back')] ? 1 : 0);
         }
@@ -507,7 +507,7 @@ export default function ApplyPage() {
         Object.fromEntries(keys.filter((k) => pv[k]?.trim()).map((k) => [k, pv[k].trim()]));
 
       for (const tr of travelers) {
-        for (const req of [...docsForTraveler(reqs, tr, formData), ...extraReqsFor(tr)]) {
+        for (const req of [...docsForTraveler(reqs, tr, formData, travelers), ...extraReqsFor(tr)]) {
           const label = `${tr.label} - ${req.name}`;
           const because = triggerText(req, tr);
           if (isPassportPair(req) && req.ocrEnabled !== false) {
@@ -639,7 +639,7 @@ export default function ApplyPage() {
     if (childOnly && !asksBirth) extras.push(BIRTH_REQ);
     return extras;
   };
-  const reqsFor = (tr: Traveler) => [...docsForTraveler(requirements, tr, formData), ...extraReqsFor(tr)];
+  const reqsFor = (tr: Traveler) => [...docsForTraveler(requirements, tr, formData, travelers), ...extraReqsFor(tr)];
 
   // The answer that made a conditional upload appear, e.g. "Marital Status = Married".
   const triggerText = (req: DocumentRequirement, tr: Traveler) => {
@@ -887,6 +887,7 @@ export default function ApplyPage() {
               {req.required && <span className="text-red-700" aria-hidden>*</span>}
               {!req.required && <span className="text-slate-500 text-sm font-medium">if you have it</span>}
             </p>
+            {req.shared && travelers.length > 1 && <p className="mt-0.5 text-[15px] font-semibold text-brand-600">One is enough for the whole group.</p>}
             {req.description && <p className="text-[15px] leading-snug text-slate-500 mt-0.5">{req.description}</p>}
           </div>
         </div>

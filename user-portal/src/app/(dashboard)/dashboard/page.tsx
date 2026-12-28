@@ -6,6 +6,7 @@ import { FileText, Plus, ArrowRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import EndingPassports from '@/components/passport/EndingPassports';
 import { getDashboard } from '@/lib/api';
 import { useAuthStore } from '@/store/auth.store';
 import { useSocket } from '@/components/providers/SocketProvider';
@@ -95,6 +96,8 @@ export default function DashboardPage() {
         </dl>
         <Button asChild className="mt-7"><Link href="/apply"><Plus className="w-4 h-4" aria-hidden />Start a new visa</Link></Button>
       </section>
+
+      <EndingPassports />
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">

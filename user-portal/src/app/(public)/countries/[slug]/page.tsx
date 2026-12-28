@@ -10,11 +10,12 @@ import { countryPhoto } from '@/lib/countryPhoto';
 import { useVisaConfigLabels } from '@/lib/useVisaConfigLabels';
 import { useHasSession } from '@/lib/useHasSession';
 import VisaDownloads from '@/components/visa/VisaDownloads';
-import type { Country, VisaType } from '@/types';
+import CountryGuide from '@/components/countries/CountryGuide';
+import { MAX_TRAVELLERS } from '@/lib/applyForm';
+import type { Country, CountryGuide as CountryGuideData, VisaType } from '@/types';
 
-interface PageData { country: Country; visaTypes: VisaType[] }
+interface PageData { country: Country; visaTypes: VisaType[]; guide?: CountryGuideData }
 
-const MAX_TRAVELLERS = 10;
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 // Per-person price as charged at checkout: visa + VFS + service fee, with 18% GST on the
@@ -62,6 +63,11 @@ function VisaFile({ visaTypes, vt, onPick, applyHref }: {
 }) {
   const { labelFor } = useVisaConfigLabels();
   const [people, setPeople] = useState(1);
+  // The group page sends the number of people along.
+  useEffect(() => {
+    const n = Number(new URLSearchParams(window.location.search).get('people'));
+    if (Number.isInteger(n) && n > 1) setPeople(Math.min(n, MAX_TRAVELLERS));
+  }, []);
   const facts = [
     ['Stay', vt.stayDuration], ['Entry', vt.entry?.map((e) => labelFor('entryType', e)).join(' / ')],
     ['Validity', vt.validity], ['Ready in', vt.processingTime],
@@ -129,7 +135,7 @@ function Papers({ vt }: { vt: VisaType }) {
               {items.map((d, i) => (
                 <li key={d._id ?? d.name} className="flex gap-4 py-3">
                   <b className="w-4 shrink-0">{i + 1}</b>
-                  <span><b>{d.name}</b>{!d.required && <span className="text-slate-500"> (if you have it)</span>}{d.description && <span className="block text-[15px] leading-snug text-slate-500">{d.description}</span>}</span>
+                  <span><b>{d.name}</b>{!d.required && <span className="text-slate-500"> (if you have it)</span>}{d.shared && <span className="text-slate-500"> (one for the whole group)</span>}{d.description && <span className="block text-[15px] leading-snug text-slate-500">{d.description}</span>}</span>
                 </li>
               ))}
             </ol>
@@ -183,7 +189,9 @@ export default function CountryDetailPage() {
   const { country, visaTypes } = data;
   const wc = country.webContent;
   const vt = visaTypes.find((v) => v._id === picked) ?? visaTypes[0];
-  const faqs = wc?.faqs ?? [];
+  // Our own questions first, then the ready ones that are not asked already.
+  const own = wc?.faqs ?? [];
+  const faqs = [...own, ...(data.guide?.faqs ?? []).filter((f) => !own.some((x) => x.question.trim().toLowerCase() === f.question.toLowerCase()))];
   // Arrival-card destinations (Thailand, Malaysia...) are not visas; the page says so.
   const arrivalOnly = visaTypes.length > 0 && visaTypes.every(isArrivalCard);
   const applyHref = (visaId: string, people: number) =>
@@ -203,6 +211,7 @@ export default function CountryDetailPage() {
         <div className="grid min-w-0 gap-12">
           {vt && <Papers vt={vt} />}
           {!!vt?.downloads?.length && <VisaDownloads downloads={vt.downloads} />}
+          {data.guide && <CountryGuide guide={data.guide} />}
           <TextBlock title={`About ${country.name}`} text={wc?.overview} />
           <TextBlock title="What the embassy asks for" text={wc?.requirements} />
           <TextBlock title="How long it takes" text={wc?.processingInfo} />

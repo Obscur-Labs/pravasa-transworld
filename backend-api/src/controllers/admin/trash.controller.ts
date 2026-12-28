@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { AdminRequest } from '../../middleware/adminAuth.middleware';
+import { purgeChat } from '../../services/chat.service';
 import Trash from '../../models/Trash';
 import Document from '../../models/Document';
 import Payment from '../../models/Payment';
@@ -81,6 +82,7 @@ export const deleteTrashItem = async (req: AdminRequest, res: Response): Promise
     sendError(res, `Type "${item.label}" to confirm`); return;
   }
   if (item.entityType === 'application') await purgeApplicationRelated(item.originalId);
+  if (item.entityType === 'user') await purgeChat(item.originalId);
   await item.deleteOne();
   logActivity(req, 'delete', 'Trash', `Permanently deleted ${item.label}`);
   sendSuccess(res, null, 'Item permanently deleted');
@@ -91,6 +93,7 @@ export const emptyTrash = async (req: AdminRequest, res: Response): Promise<void
   logActivity(req, 'delete', 'Trash', 'Emptied the trash');
   const appItems = await Trash.find({ entityType: 'application' });
   await Promise.all(appItems.map((i) => purgeApplicationRelated(i.originalId)));
+  for (const user of await Trash.find({ entityType: 'user' }).select('originalId')) await purgeChat(user.originalId);
   await Trash.deleteMany({});
   sendSuccess(res, null, 'Trash emptied');
 };

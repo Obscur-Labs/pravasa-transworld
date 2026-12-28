@@ -79,9 +79,12 @@ export const questionsForTraveler = (fields: FormField[], tr: Traveler, formData
 
 // Conditional uploads appear only while the traveller's answer asks for them; a hidden
 // one is never required and is left out of the submission.
-export const docsForTraveler = (docs: DocumentRequirement[], tr: Traveler, formData: Record<string, string>) =>
-  docs.filter((d) => appliesToTraveler(d.applicantType, tr.type)
-    && docRuleMet(d, (field) => formData[`${tr.key}__${field}`]));
+// A shared one is asked from the first traveller it applies to.
+export const docsForTraveler = (docs: DocumentRequirement[], tr: Traveler, formData: Record<string, string>, group: Traveler[]) => {
+  const applies = (d: DocumentRequirement, who: Traveler) => appliesToTraveler(d.applicantType, who.type)
+    && docRuleMet(d, (field) => formData[`${who.key}__${field}`]);
+  return docs.filter((d) => applies(d, tr) && (!d.shared || group.find((who) => applies(d, who))?.key === tr.key));
+};
 
 // Questions and document uploads are one list for the applicant, the admin authors
 // them in a single sequence, so they render interleaved in exactly that order.

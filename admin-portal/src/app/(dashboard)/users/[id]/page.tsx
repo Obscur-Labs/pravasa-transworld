@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Mail, Phone, Calendar, FileText, ExternalLink, FolderArchive, Download, Loader2, Building2, User, CheckCircle, XCircle, DollarSign, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, Calendar, FileText, ExternalLink, FolderArchive, Download, Loader2, Building2, User, CheckCircle, XCircle, DollarSign, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CustomerFormDialog } from '@/components/shared/customer-form-dialog';
 import { toast } from '@/components/ui/use-toast';
 import { getUsers, getUserApplications, getUserVaultDocuments, downloadUserVaultZip, deleteUser } from '@/lib/api';
+import { usePermissions } from '@/lib/usePermissions';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import type { User as IUser, Application, VaultDocument } from '@/types';
 import { STATUS_LABELS } from '@/types';
@@ -28,6 +30,7 @@ const statusVariant = (s: string) => {
 export default function CustomerProfilePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { can } = usePermissions();
   const [user, setUser] = useState<IUser | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
@@ -148,6 +151,7 @@ export default function CustomerProfilePage() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
+            {can('chat') && <Button asChild size="sm"><Link href={`/chat?user=${user._id}`}><MessageCircle className="w-3.5 h-3.5 mr-2" /> Chat</Link></Button>}
             <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
               <Pencil className="w-3.5 h-3.5 mr-2" /> Edit
             </Button>

@@ -96,6 +96,8 @@ export const deleteCountry = (id: string) => api.delete(`/admin/countries/${id}`
 export const toggleCountry = (id: string) => api.patch(`/admin/countries/${id}/toggle`);
 export const toggleCountryWebsite = (id: string) => api.patch(`/admin/countries/${id}/toggle-website`);
 export const updateCountryWebContent = (id: string, data: object) => api.put(`/admin/countries/${id}/web-content`, data);
+export const getCountryGuide = (id: string) => api.get(`/admin/countries/${id}/guide`);
+export const updateCountryGuide = (id: string, part: string, value: unknown) => api.put(`/admin/countries/${id}/guide/${part}`, { value });
 export const uploadCountryImage = (id: string, formData: FormData) =>
   api.post(`/admin/countries/${id}/images`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 export const removeCountryImage = (id: string, imageUrl: string) =>
@@ -256,6 +258,22 @@ export const assignInquiry = (kind: 'lead' | 'inquiry', id: string, assignee: st
   api.patch(`/admin/inquiries/${kind}/${id}/assign`, { assignee });
 export const convertInquiry = (kind: 'lead' | 'inquiry', id: string, data: { visaTypeId: string; adults: number; children: number; travelDate: string; notify: boolean }) =>
   api.post(`/admin/inquiries/${kind}/${id}/convert`, data);
+
+// Chat with customers
+export const getChats = () => api.get('/admin/chats');
+export const getChat = (userId: string, after?: string) => api.get(`/admin/chats/${userId}`, { params: { after } });
+export const sendChatText = (userId: string, text: string, note: boolean) => api.post(`/admin/chats/${userId}/messages`, { text, note });
+export const sendChatFile = (userId: string, file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return api.post(`/admin/chats/${userId}/files`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+export const getChatFileUrl = (userId: string, id: string) => api.get(`/admin/chats/${userId}/files/${id}`);
+export const markChatAnswered = (userId: string, at: string) => api.post(`/admin/chats/${userId}/answered`, { at });
+
+// Passports that end soon
+export const getPassports = () => api.get('/admin/passports');
+export const remindPassport = (userId: string, id: string) => api.post(`/admin/passports/${userId}/${id}/remind`);
 
 // Notifications
 export const getAdminNotifications = (before?: string) => api.get('/admin/notifications', { params: { before } });

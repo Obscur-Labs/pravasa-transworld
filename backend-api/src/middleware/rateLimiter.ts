@@ -37,6 +37,18 @@ export const parentLookupLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Per signed-in customer: chat messages, and files which cost storage.
+const chatLimiter = (limit: number, minutes: number, message: string) => rateLimit({
+  windowMs: minutes * 60 * 1000,
+  limit,
+  keyGenerator: (req) => String((req as { user?: { _id: unknown } }).user?._id ?? 'anonymous'),
+  message: { success: false, message },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+export const chatTextLimiter = chatLimiter(60, 10, 'Too many messages. Please wait a few minutes.');
+export const chatFileLimiter = chatLimiter(60, 60, 'Too many files. Please try again in an hour.');
+
 // Per signed-in admin (runs after adminProtect), to keep the Groq quota from being drained.
 export const aiLimiter = rateLimit({
   windowMs: 60 * 1000,

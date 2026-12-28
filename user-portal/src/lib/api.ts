@@ -133,6 +133,21 @@ export const validatePromoCode = (data: { code: string; orderAmount: number }) =
   api.post('/user/promo/validate', data);
 export const getWebsitePromos = () => api.get('/public/promos');
 
+// Chat with the team
+const AS_FORM = { headers: { 'Content-Type': 'multipart/form-data' } };
+export const getChat = (after?: string) => api.get('/user/chat', { params: { after } });
+export const getChatNews = () => api.get('/user/chat/news');
+export const markChatRead = () => api.post('/user/chat/seen');
+export const sendChatText = (text: string) => api.post('/user/chat', { text });
+export const sendChatFile = (file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return api.post('/user/chat/files', form, AS_FORM);
+};
+export const getChatFileUrl = (id: string) => api.get(`/user/chat/files/${id}`);
+
+export const getEndingPassports = () => api.get('/user/passports');
+
 // Notifications
 export const getNotifications = () => api.get('/user/notifications');
 export const markNotificationRead = (id: string) => api.put(`/user/notifications/${id}/read`);

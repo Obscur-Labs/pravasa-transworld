@@ -19,6 +19,8 @@ import { resolveParentLink } from './parentLink.controller';
 import { familyIdOf, newFamilyId, newReferenceId } from '../../utils/references';
 import AgentLedger from '../../models/AgentLedger';
 import { agentBalance, agentStatement } from '../../utils/agentLedger';
+import { guideOf } from '../../utils/guide';
+import { passportsEnding } from '../../services/passports.service';
 import { sendSuccess, sendError } from '../../utils/response';
 import { computeVisaPricing, computeSubtotal, computeGst, pricingTierOf, GST_RATE } from '../../utils/pricing';
 
@@ -409,7 +411,7 @@ const adultDisplayPrice = (v: Parameters<typeof computeVisaPricing>[0]) => {
  * visa's processing time, how many visa types are live and which kinds (e-visa, sticker).
  */
 export const getPublicCountries = async (_req: AuthRequest, res: Response): Promise<void> => {
-  const countries = await Country.find({ isActive: true, showOnWebsite: true }).sort({ name: 1 }).lean();
+  const countries = await Country.find({ isActive: true, showOnWebsite: true }).select('-guide').sort({ name: 1 }).lean();
   const visas = await VisaType.find({ country: { $in: countries.map((c) => c._id) }, isActive: true })
     .select('country name price adultPrice adultVfsFee adultServiceFee processingTime visaSubType')
     .lean();
@@ -467,10 +469,13 @@ function sanitizeVisaType(visaType: Record<string, unknown>, user: AuthRequest['
 }
 
 export const getPublicCountryBySlug = async (req: AuthRequest, res: Response): Promise<void> => {
-  const country = await Country.findOne({ slug: req.params.slug, isActive: true, showOnWebsite: true });
+  const country = await Country.findOne({ slug: req.params.slug, isActive: true, showOnWebsite: true }).lean();
   if (!country) { sendError(res, 'Country not found', 404); return; }
   const visaTypes = await VisaType.find({ country: country._id, isActive: true }).sort({ order: 1, name: 1 }).lean();
-  sendSuccess(res, { country, visaTypes: visaTypes.map((vt) => sanitizeVisaType(vt, req.user)) });
+  sendSuccess(res, {
+    country, visaTypes: visaTypes.map((vt) => sanitizeVisaType(vt, req.user)),
+    guide: { ...guideOf(country, visaTypes), ...country.guide },
+  });
 };
 
 export const getPublicVisaTypes = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -583,6 +588,12 @@ export const downloadCarryChecklist = async (req: AuthRequest, res: Response): P
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="checklist-${app.referenceId}.pdf"`);
   res.end(pdf);
+};
+
+/** The customer's own passports that end soon. */
+export const getEndingPassports = async (req: AuthRequest, res: Response): Promise<void> => {
+  const rows = await passportsEnding(req.user!._id);
+  sendSuccess(res, rows.map(({ id, name, expires, state, trip }) => ({ id, name, expires, state, trip })));
 };
 
 /** A B2B agent's own credit position and statement; other customers get isAgent false. */
