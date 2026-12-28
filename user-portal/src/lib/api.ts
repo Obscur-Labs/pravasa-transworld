@@ -97,6 +97,8 @@ export const submitPayment = (
   if (data.screenshot) form.append('screenshot', data.screenshot);
   return api.post(`/user/applications/${id}/payment/submit`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
 };
+export const answerFilledForm = (id: string, data: { ok: boolean; formId: string; correction?: string }) =>
+  api.post(`/user/applications/${id}/form-answer`, data);
 export const submitCourierDetails = (id: string, data: { trackingNumber: string; phone: string; expectedDate: string }) =>
   api.put(`/user/applications/${id}/courier`, data);
 

@@ -131,6 +131,7 @@ router.put('/applications/:id/status', apps.updateStatus);
 router.put('/applications/:id/document-review', apps.reviewDocument);
 router.put('/applications/:id/approve-documents', apps.approveAllDocuments);
 router.post('/applications/:id/visa-file', upload.single('file'), apps.uploadVisaFile);
+router.post('/applications/:id/filled-form', upload.single('file'), apps.sendFilledForm);
 router.put('/applications/:id/courier', apps.requestCourier);
 router.put('/applications/:id/courier/received', apps.markCourierReceived);
 router.get('/applications/:id/embassy-mail', embassyMail.getEmbassyMailDraft);

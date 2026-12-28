@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ArrowLeft, CheckCircle2, XCircle, Clock, Loader2, Upload, ExternalLink, Download, Trash2,
-  Circle, Receipt, FileText, PencilLine, AlertTriangle, Package, Mail, Paperclip, Users, Link2,
+  ArrowLeft, CheckCircle2, XCircle, Clock, Loader2, ExternalLink, Download, Trash2,
+  Receipt, FileText, PencilLine, AlertTriangle, Package, Mail, Paperclip, Users, Link2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/use-toast';
 import {
-  getApplication, reviewDocument, approveAllDocuments, updateStatus, uploadVisaFile,
+  getApplication, reviewDocument, approveAllDocuments, sendFilledForm, updateStatus, uploadVisaFile,
   manualPaymentOverride, downloadApplicationDocumentsZip, deleteApplication, downloadApplicationReceipt,
   requestCourier, markCourierReceived,
 } from '@/lib/api';
@@ -22,23 +22,16 @@ import { PaymentReviewActions } from '@/components/shared/payment-review-actions
 import { PAYMENT_METHOD_LABELS, formatDate, formatCurrency } from '@/lib/utils';
 import { PaymentProofLink } from '@/components/shared/payment-proof-link';
 import { buildReviewRows, generalAnswers, travelerOf, travelerTabs } from '@/lib/applicationReview';
-import type { Application, Document, EmbassyMail, LinkedChild, LinkedParent, Payment, PaymentStatus, VisaFile } from '@/types';
+import type { Application, ApplicationStatus, Document, EmbassyMail, LinkedChild, LinkedParent, Payment, PaymentStatus, VisaFile } from '@/types';
 import { AdditionalDocsPanel, DispatchPanel, ParentLinkCard, VfsPanel } from '@/components/applications/processing-panels';
 import { NotesCard } from '@/components/applications/notes-card';
 import { DocumentViewer } from '@/components/applications/document-viewer';
-import { STATUS_LABELS, SELECTABLE_STATUSES, PIPELINE_STAGES, stageIndexOf } from '@/types';
+import { NextJob, StepList } from '@/components/applications/next-job';
+import { StageChangeDialog } from '@/components/shared/stage-change-dialog';
+import { isElectronic } from '@/lib/caseSteps';
+import { STATUS_LABELS, SELECTABLE_STATUSES } from '@/types';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/ui/native-select';
-
-// The payment stage only counts as done once a payment is verified, so an older
-// application reviewed before paying still shows its payment as outstanding.
-function getStageState(application: Application, paid: boolean, stepIdx: number): 'done' | 'active' | 'pending' {
-  const current = stageIndexOf(application.status);
-  if (stepIdx === 1 && !paid) return current === 1 ? 'active' : 'pending';
-  if (current > stepIdx) return 'done';
-  if (current === stepIdx) return 'active';
-  return 'pending';
-}
 
 const RELATION_LABELS = { father: 'Father', mother: 'Mother', guardian: 'Guardian' } as const;
 
@@ -84,9 +77,10 @@ export default function AdminApplicationDetailPage() {
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [downloadingReceipt, setDownloadingReceipt] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
-  const [newStatus, setNewStatus] = useState('');
-  const [rejectionReason, setRejectionReason] = useState('');
-  const [adminNotes, setAdminNotes] = useState('');
+  const [filledFormUrl, setFilledFormUrl] = useState('');
+  const [unpaid, setUnpaid] = useState(false);
+  const [moveTo, setMoveTo] = useState<ApplicationStatus | null>(null);
+  const [visaWarning, setVisaWarning] = useState<{ file: File; text: string } | null>(null);
   const [processingRef, setProcessingRef] = useState('');
   const [embassyName, setEmbassyName] = useState('');
   const [submissionDate, setSubmissionDate] = useState('');
@@ -111,7 +105,8 @@ export default function AdminApplicationDetailPage() {
       setLinkedParent(r.data.data.linkedParent || null);
       setLinkedChildren(r.data.data.linkedChildren || []);
       setVfsLetterUrl(r.data.data.vfsLetterUrl || '');
-      setNewStatus(app.status);
+      setFilledFormUrl(r.data.data.filledFormUrl || '');
+      setUnpaid(!!r.data.data.unpaid);
       setProcessingRef(app.processingReferenceNumber || '');
       setEmbassyName(app.embassyName || '');
       setSubmissionDate(app.submissionDate || '');
@@ -227,22 +222,16 @@ export default function AdminApplicationDetailPage() {
     }
   };
 
-  const handleStatusUpdate = async () => {
+  const handleForm = async (file: File) => {
     setProcessing(true);
+    const fd = new FormData();
+    fd.append('file', file);
     try {
-      await updateStatus(id, {
-        status: newStatus,
-        rejectionReason,
-        adminNotes,
-        processingReferenceNumber: processingRef,
-        embassyName,
-        submissionDate,
-        expectedDate,
-      });
-      toast({ title: 'Status updated', variant: 'success' });
+      await sendFilledForm(id, fd);
+      toast({ title: 'Form sent to the customer', variant: 'success' });
       fetchData();
     } catch (err: any) {
-      toast({ title: 'Error', description: err.response?.data?.message, variant: 'destructive' });
+      toast({ title: 'Could not send the form', description: err.response?.data?.message, variant: 'destructive' });
     } finally {
       setProcessing(false);
     }
@@ -269,16 +258,20 @@ export default function AdminApplicationDetailPage() {
     }
   };
 
-  const handleVisaUpload = async (file: File) => {
+  // Unpaid applications come back with a warning; staff confirm once to deliver anyway.
+  const handleVisaUpload = async (file: File, confirm = false) => {
     setProcessing(true);
     const fd = new FormData();
     fd.append('file', file);
+    if (confirm) fd.append('confirm', 'true');
     try {
       await uploadVisaFile(id, fd);
-      toast({ title: 'Visa uploaded and delivered to user!', variant: 'success' });
+      toast({ title: 'Visa sent to the customer', variant: 'success' });
       fetchData();
     } catch (err: any) {
-      toast({ title: 'Upload failed', description: err.response?.data?.message, variant: 'destructive' });
+      const warnings: string[] = err.response?.data?.errors?.warnings || [];
+      if (warnings.length) setVisaWarning({ file, text: warnings.join(' ') });
+      else toast({ title: 'Upload failed', description: err.response?.data?.message, variant: 'destructive' });
     } finally {
       setProcessing(false);
     }
@@ -353,11 +346,11 @@ export default function AdminApplicationDetailPage() {
     && !application.courier.receivedAt
     && application.courier.expectedDate < todayStr;
 
-  // Manual dropdown has one status per pipeline stage (+ Rejected). Keep the current status
-  // visible even if it's an internal sub-status set automatically by the workflow.
-  const statusOptions = SELECTABLE_STATUSES.includes(application.status)
-    ? SELECTABLE_STATUSES
-    : [application.status, ...SELECTABLE_STATUSES];
+  // Keep the current status visible even when the workflow set it. A form the customer approved
+  // can be returned to; asking them again takes a new upload.
+  const statusOptions = [...new Set<ApplicationStatus>([
+    application.status, ...(application.filledForm?.approvedAt ? ['form_approval' as const] : []), ...SELECTABLE_STATUSES,
+  ])];
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto">
@@ -374,6 +367,8 @@ export default function AdminApplicationDetailPage() {
           <Trash2 className="w-4 h-4 mr-2" /> Move to Trash
         </Button>
       </div>
+
+      <StepList application={application} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main content */}
@@ -477,7 +472,7 @@ export default function AdminApplicationDetailPage() {
 
           {/* Submitted Form, uploads and answers replayed in the order they were filled */}
           {(documents.length > 0 || Object.keys(application.formResponses).length > 0) && (
-            <Card>
+            <Card id="papers" className="scroll-mt-24">
               <div className="p-5 border-b border-border flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <h3 className="font-semibold text-foreground">Submitted Form</h3>
@@ -675,9 +670,9 @@ export default function AdminApplicationDetailPage() {
           )}
 
           {/* Appointment and submission only apply to visas that need a centre visit (not e-visas). */}
-          {(application.vfsAppointment || (!/e-?visa|arrival/i.test(application.visaType?.visaSubType || '')
-            && ['documents_under_review', 'documents_approved', 'visa_processing', 'embassy_review'].includes(application.status))) && (
-            <VfsPanel application={application} letterUrl={vfsLetterUrl} onChanged={fetchData} />
+          {(application.vfsAppointment || (!isElectronic(application)
+            && ['documents_under_review', 'documents_approved', 'form_approval', 'visa_processing', 'embassy_review'].includes(application.status))) && (
+            <div id="visit" className="scroll-mt-24"><VfsPanel application={application} letterUrl={vfsLetterUrl} onChanged={fetchData} /></div>
           )}
           {(application.additionalDocs?.items.length || ['visa_processing', 'embassy_review'].includes(application.status)) ? (
             <AdditionalDocsPanel application={application} documents={documents} onChanged={fetchData} />
@@ -691,52 +686,13 @@ export default function AdminApplicationDetailPage() {
 
         {/* Right Panel */}
         <div className="space-y-5">
-          {/* Pipeline stages + Update */}
-          <Card>
-            <div className="p-4 border-b border-border">
-              <h3 className="font-semibold text-foreground">Application Progress</h3>
-            </div>
-            <CardContent className="p-4 space-y-4">
-              {/* 6-stage visual */}
-              {application.status === 'visa_rejected' ? (
-                <div className="flex items-center gap-3 p-3 bg-destructive/10 rounded-xl border border-destructive/20">
-                  <XCircle className="w-5 h-5 text-destructive flex-shrink-0" />
-                  <p className="text-sm font-semibold text-destructive">Visa Rejected</p>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {PIPELINE_STAGES.map((step, idx) => {
-                    const state = getStageState(application, payments.some((p) => p.status === 'completed'), idx);
-                    const isLast = idx === PIPELINE_STAGES.length - 1;
-                    return (
-                      <div key={step.label} className="flex items-start gap-3">
-                        <div className="flex flex-col items-center">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 border-2 ${
-                            state === 'done' ? 'bg-success border-success' :
-                            state === 'active' ? 'bg-primary border-primary' :
-                            'bg-card border-border'
-                          }`}>
-                            {state === 'done' ? <CheckCircle2 className="w-4 h-4 text-success-foreground" /> :
-                             state === 'active' ? <Clock className="w-3.5 h-3.5 text-primary-foreground animate-pulse" /> :
-                             <Circle className="w-3.5 h-3.5 text-muted-foreground" />}
-                          </div>
-                          {!isLast && <div className={`w-0.5 h-8 my-0.5 ${state === 'done' ? 'bg-success/50' : 'bg-border'}`} />}
-                        </div>
-                        <div className="pt-1.5">
-                          <p className={`text-sm font-medium ${
-                            state === 'done' ? 'text-success' :
-                            state === 'active' ? 'text-primary' :
-                            'text-muted-foreground'
-                          }`}>{step.label}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+          <NextJob application={application} documents={documents} unpaid={unpaid} formUrl={filledFormUrl} visaUrl={visaFile?.url}
+            busy={processing} onForm={handleForm} onVisa={handleVisaUpload} onMove={setMoveTo} />
 
+          <Card>
+            <CardContent className="p-4 space-y-4">
               {/* Visa Submission, embassy details entered during processing, shared with the applicant */}
-              {application.status === 'visa_processing' && (
+              {['visa_processing', 'embassy_review'].includes(application.status) && (
                 <div className="p-3 bg-accent rounded-xl border border-primary/20 space-y-3">
                   <h4 className="text-xs font-bold text-primary uppercase tracking-wide">Visa Submission</h4>
                   <div>
@@ -783,38 +739,6 @@ export default function AdminApplicationDetailPage() {
                 </div>
               )}
 
-              {/* Visa upload for visa_approved */}
-              {application.status === 'visa_approved' && (
-                <div className="p-3 bg-success/10 rounded-xl border border-success/20 space-y-2">
-                  <p className="text-xs font-semibold text-success">Upload Approved Visa Document</p>
-                  <p className="text-xs text-success/80">Upload the PDF to deliver it to the applicant.</p>
-                  <input type="file" id="visaUpload" accept=".pdf" className="hidden"
-                    onChange={(e) => { const file = e.target.files?.[0]; if (file) handleVisaUpload(file); }} />
-                  <Button className="w-full bg-success text-success-foreground hover:bg-success/90" size="sm"
-                    onClick={() => document.getElementById('visaUpload')?.click()} disabled={processing}>
-                    <Upload className="w-3.5 h-3.5 mr-2" />
-                    {processing ? 'Uploading...' : 'Upload Visa PDF'}
-                  </Button>
-                  {visaFile && (
-                    <a href={visaFile.url} target="_blank" rel="noopener noreferrer"
-                      className="text-success text-xs hover:underline flex items-center gap-1">
-                      <ExternalLink className="w-3 h-3" /> View current visa file
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {/* Visa delivered info */}
-              {visaFile && application.status === 'visa_delivered' && (
-                <div className="p-3 bg-success/10 rounded-xl border border-success/20">
-                  <p className="font-semibold text-success text-sm mb-1">Visa Delivered</p>
-                  <a href={visaFile.url} target="_blank" rel="noopener noreferrer"
-                    className="text-success text-xs hover:underline flex items-center gap-1">
-                    <ExternalLink className="w-3 h-3" /> View delivered visa
-                  </a>
-                </div>
-              )}
-
               {/* Download Receipt */}
               <Button variant="outline" className="w-full" onClick={handleDownloadReceipt} disabled={downloadingReceipt}>
                 {downloadingReceipt
@@ -823,40 +747,12 @@ export default function AdminApplicationDetailPage() {
                 Download Payment Receipt
               </Button>
 
-              <div className="border-t border-border pt-3 space-y-3">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Update Status</p>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground block mb-1">Status</label>
-                  <NativeSelect
-                    value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value)}
-                    className="h-9 px-2"
-                  >
-                    {statusOptions.map((s) => (
-                      <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-                    ))}
-                  </NativeSelect>
-                </div>
-                {newStatus === 'visa_rejected' && (
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground block mb-1">Rejection Reason</label>
-                    <Textarea value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} rows={2}
-                       />
-                  </div>
-                )}
-                {newStatus === 'visa_processing' && application.status !== 'visa_processing' && (
-                  <p className="text-xs text-primary bg-accent rounded-lg px-2 py-1.5">
-                    After saving, enter the embassy reference, name and submission date in the Visa Submission box above.
-                  </p>
-                )}
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground block mb-1">Admin Notes (internal)</label>
-                  <Textarea value={adminNotes} onChange={(e) => setAdminNotes(e.target.value)} rows={2}
-                     />
-                </div>
-                <Button className="w-full" onClick={handleStatusUpdate} disabled={processing}>
-                  {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Update Status'}
-                </Button>
+              <div className="border-t border-border pt-3">
+                <label htmlFor="move-to" className="text-xs font-medium text-muted-foreground block mb-1">Change the stage by hand</label>
+                <NativeSelect id="move-to" value={application.status} className="h-9 px-2"
+                  onChange={(e) => setMoveTo(e.target.value as ApplicationStatus)}>
+                  {statusOptions.map((st) => <option key={st} value={st}>{STATUS_LABELS[st]}</option>)}
+                </NativeSelect>
               </div>
             </CardContent>
           </Card>
@@ -908,7 +804,7 @@ export default function AdminApplicationDetailPage() {
           </Card>
 
           {/* Cash Payment Override */}
-          {['payment_pending', 'submitted'].includes(application.status) && (
+          {unpaid && !payments.some((p) => p.status === 'awaiting_verification') && (
             <Card className="border-warning/30">
               <div className="p-4 border-b border-warning/20 bg-warning/10">
                 <h3 className="font-semibold text-warning">Cash Payment Override</h3>
@@ -1109,6 +1005,21 @@ export default function AdminApplicationDetailPage() {
         open={mailOpen}
         onOpenChange={setMailOpen}
         onSent={fetchData}
+      />
+
+      {moveTo && moveTo !== application.status && (
+        <StageChangeDialog key={moveTo} change={{ app: application, to: moveTo }} onCancel={() => setMoveTo(null)}
+          onDone={() => { setMoveTo(null); fetchData(); }} />
+      )}
+
+      <ConfirmDialog
+        open={!!visaWarning}
+        onOpenChange={(open) => { if (!open) setVisaWarning(null); }}
+        title="Send the visa anyway?"
+        description={visaWarning?.text}
+        confirmLabel="Send anyway"
+        variant="default"
+        onConfirm={() => handleVisaUpload(visaWarning!.file, true)}
       />
 
       <ConfirmDialog

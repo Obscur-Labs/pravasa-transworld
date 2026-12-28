@@ -39,6 +39,7 @@ router.get('/applications/:id/carry-checklist', apps.downloadCarryChecklist);
 router.post('/ocr/passport', upload.single('file'), apps.scanPassport);
 router.post('/applications/:id/documents', uploadApplicationDoc.single('file'), apps.uploadDocument);
 router.post('/applications/:id/documents/from-vault', apps.addDocumentFromVault);
+router.post('/applications/:id/form-answer', apps.answerFilledForm);
 router.put('/applications/:id/courier', apps.submitCourierDetails);
 router.post('/applications/:id/payment/start', payments.startPayment);
 // Optional screenshot of the payment rides along as a multipart file.

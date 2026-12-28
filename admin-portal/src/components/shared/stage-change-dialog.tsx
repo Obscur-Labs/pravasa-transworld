@@ -1,10 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Info, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { toast } from '@/components/ui/use-toast';
+import { updateStatus } from '@/lib/api';
 import { ALL_STATUSES, STATUS_LABELS } from '@/types';
 import type { Application, ApplicationStatus } from '@/types';
 import { Textarea } from '@/components/ui/textarea';
@@ -26,7 +28,7 @@ export interface StagePayload {
 
 const CONSEQUENCES: Partial<Record<ApplicationStatus, string[]>> = {
   payment_completed: [
-    'The tracker moves back to Payment Completed.',
+    'The customer sees their papers are being checked.',
     'Embassy details already saved stay on the application.',
   ],
   visa_processing: [
@@ -51,10 +53,10 @@ const toDateInput = (value?: string) => (value ? value.slice(0, 10) : '');
 const today = () => new Date().toLocaleDateString('en-CA');
 
 /** Mount with a key per change so the form starts from that application's saved details. */
-export function StageChangeDialog({ change, onCancel, onConfirm }: {
+export function StageChangeDialog({ change, onCancel, onDone }: {
   change: StageChange;
   onCancel: () => void;
-  onConfirm: (payload: StagePayload) => Promise<void>;
+  onDone: (payload: StagePayload) => void;
 }) {
   const { app, to } = change;
   const [form, setForm] = useState({
@@ -66,6 +68,10 @@ export function StageChangeDialog({ change, onCancel, onConfirm }: {
     adminNotes: '',
   });
   const [saving, setSaving] = useState(false);
+  // The server says what is still open (not paid, form not approved); a second press goes on anyway.
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const buttons = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (warnings.length) buttons.current?.scrollIntoView({ block: 'end' }); }, [warnings]);
   const from = app.status;
   const isReject = to === 'visa_rejected';
   const isBack = !isReject && from !== 'visa_rejected' && ALL_STATUSES.indexOf(to) < ALL_STATUSES.indexOf(from);
@@ -86,7 +92,13 @@ export function StageChangeDialog({ change, onCancel, onConfirm }: {
     if (isReject) payload.rejectionReason = form.rejectionReason.trim();
     setSaving(true);
     try {
-      await onConfirm(payload);
+      await updateStatus(app._id, { ...payload, confirm: warnings.length > 0 });
+      toast({ title: `Moved to ${STATUS_LABELS[to]}`, description: app.referenceId, variant: 'success' });
+      onDone(payload);
+    } catch (err: any) {
+      const found: string[] = err.response?.data?.errors?.warnings || [];
+      if (found.length) setWarnings(found);
+      else toast({ title: 'Could not move the application', description: err.response?.data?.message, variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -171,11 +183,18 @@ export function StageChangeDialog({ change, onCancel, onConfirm }: {
             </ul>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
+          {warnings.length > 0 && (
+            <div role="alert" className="flex items-start gap-2 text-sm rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-foreground">
+              <AlertTriangle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
+              <div>{warnings.map((w) => <p key={w}>{w}</p>)}<p className="font-semibold">Do you want to go on anyway?</p></div>
+            </div>
+          )}
+
+          <div ref={buttons} className="flex justify-end gap-2 pt-1">
             <Button variant="outline" onClick={onCancel} disabled={saving}>Cancel</Button>
             <Button variant={isReject ? 'destructive' : 'default'} onClick={handleConfirm} disabled={!canConfirm || saving}>
               {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Move to {STATUS_LABELS[to]}
+              {warnings.length ? 'Go on anyway' : `Move to ${STATUS_LABELS[to]}`}
             </Button>
           </div>
         </div>

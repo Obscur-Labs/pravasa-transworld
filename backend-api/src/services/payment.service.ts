@@ -1,6 +1,6 @@
 import Payment, { IPayment } from '../models/Payment';
 import PaymentConfig, { DEFAULT_PAYMENT_TERMS, IPaymentConfig, LEGACY_UPI_TERMS } from '../models/PaymentConfig';
-import Application from '../models/Application';
+import Application, { IApplication } from '../models/Application';
 import PromoCode from '../models/PromoCode';
 import User from '../models/User';
 import AdminNotification from '../models/AdminNotification';
@@ -8,18 +8,11 @@ import Notification from '../models/Notification';
 import { sendPaymentReviewEmail } from './email.service';
 import { getIO } from '../utils/socket';
 
-// Stages an application can be in while its payment is still outstanding. The docs
-// stages stay here for applications filed before payment moved to submission time.
-export const PRE_PAYMENT_STAGES = ['submitted', 'documents_under_review', 'documents_approved', 'payment_pending'];
+// Stages before the file goes to the embassy. The customer may pay in any of them.
+export const PRE_PAYMENT_STAGES = ['submitted', 'documents_under_review', 'documents_approved', 'form_approval', 'payment_pending'];
 
 // Where a new application waits for its payment; a verified payment moves it on.
 export const AWAITING_PAYMENT_STAGES = ['submitted', 'payment_pending'];
-
-// Stages that mean work has started, documents review included. Reaching them needs a completed payment.
-export const POST_PAYMENT_STAGES = [
-  'payment_completed', 'documents_under_review', 'documents_approved',
-  'visa_processing', 'embassy_review', 'visa_approved', 'visa_delivered',
-];
 
 export const UPI_ID_RE = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
 export const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
@@ -83,6 +76,15 @@ export async function hasCompletedPayment(applicationId: unknown): Promise<boole
   return !!(await Payment.exists({ application: applicationId, status: 'completed' }));
 }
 
+/**
+ * Whether money is still owed. Past the embassy step this trusts only the flag staff set
+ * when they went on unpaid: older applications there were paid before payments were recorded.
+ */
+export async function isUnpaid(app: Pick<IApplication, '_id' | 'status' | 'paymentAmount' | 'startedUnpaid'>): Promise<boolean> {
+  if (!(app.paymentAmount > 0) || !(PRE_PAYMENT_STAGES.includes(app.status) || app.startedUnpaid)) return false;
+  return !(await hasCompletedPayment(app._id));
+}
+
 export async function notifyUser(userId: unknown, notif: { title: string; message: string; type: string; application: unknown }) {
   const created = await Notification.create({ user: userId, ...notif });
   try { getIO().to(`user_${userId}`).emit('notification', created); } catch (err) { console.error('Socket emission failed', err); }
@@ -137,7 +139,7 @@ export async function approvePayment(
 
   const application = await Application.findById(payment.application);
   if (!application) return payment;
-  // Older applications already in documents review keep their place.
+  // An application that already moved on keeps its place.
   if (AWAITING_PAYMENT_STAGES.includes(application.status)) {
     application.status = 'payment_completed';
     await application.save();
@@ -164,7 +166,7 @@ export async function approvePayment(
 
   await notifyUser(payment.user, {
     title: 'Payment Verified',
-    message: `Your payment of ₹${payment.amount.toLocaleString('en-IN')} for application ${application.referenceId} has been verified. Visa processing has started.`,
+    message: `Your payment of ₹${payment.amount.toLocaleString('en-IN')} for application ${application.referenceId} has been verified. Thank you.`,
     type: 'status_update',
     application: application._id,
   });

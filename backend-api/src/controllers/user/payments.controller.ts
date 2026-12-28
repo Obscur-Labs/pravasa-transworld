@@ -6,7 +6,7 @@ import PromoCode from '../../models/PromoCode';
 import { generateReceiptPDF } from '../../services/pdf.service';
 import { deleteFromCloudinary, uploadToCloudinary } from '../../services/cloudinary.service';
 import {
-  METHOD_LABELS, PRE_PAYMENT_STAGES, availableMethods, buildUpiLink, hasCompletedPayment, isValidReference,
+  METHOD_LABELS, availableMethods, buildUpiLink, isUnpaid, isValidReference,
   loadPaymentConfig, normalizeReference, notifyAdmins, notifyUser, renderPaymentTerms, type PaymentMethodChoice,
 } from '../../services/payment.service';
 import { alertAdminsOfPayment } from '../../services/paymentAlerts.service';
@@ -68,7 +68,7 @@ export const downloadReceipt = async (req: AuthRequest, res: Response): Promise<
 export const startPayment = async (req: AuthRequest, res: Response): Promise<void> => {
   const application = await Application.findOne({ _id: req.params.id, user: req.user!._id });
   if (!application) { sendError(res, 'Application not found', 404); return; }
-  if (!PRE_PAYMENT_STAGES.includes(application.status) || await hasCompletedPayment(application._id)) {
+  if (!(await isUnpaid(application))) {
     sendError(res, 'Payment is not required at this stage'); return;
   }
   if (!application.paymentAmount || application.paymentAmount <= 0) { sendError(res, 'Invalid payment amount'); return; }
@@ -216,7 +216,7 @@ export const submitPayment = async (req: AuthRequest, res: Response): Promise<vo
   });
   await notifyUser(req.user!._id, {
     title: 'Payment Submitted',
-    message: `We received your payment details for ${application.referenceId}. We will verify them within ${config.verificationHours} hours, and processing starts once verified.`,
+    message: `We received your payment details for ${application.referenceId}. We will verify them within ${config.verificationHours} hours.`,
     type: 'status_update',
     application: application._id,
   });

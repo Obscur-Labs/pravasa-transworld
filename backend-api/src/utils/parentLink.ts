@@ -3,6 +3,7 @@ import { istDay } from './ist';
 import Payment from '../models/Payment';
 import AdminNotification from '../models/AdminNotification';
 import { notifyCustomer } from './customerNotify';
+import { isUnpaid } from '../services/payment.service';
 
 /**
  * Child-only orders (no adult on the order) travel on a parent's earlier application to
@@ -12,7 +13,7 @@ import { notifyCustomer } from './customerNotify';
 
 // Paid and still alive. An unpaid parent is only eligible while its payment is being verified.
 const ELIGIBLE_STATUSES = [
-  'payment_completed', 'documents_under_review', 'documents_approved',
+  'payment_completed', 'documents_under_review', 'documents_approved', 'form_approval',
   'visa_processing', 'embassy_review', 'visa_approved', 'visa_delivered',
 ];
 export const MAX_CHILDREN_PER_PARENT = 6;
@@ -74,7 +75,7 @@ export async function checkParent(
 
   if (String(parent.country?._id ?? parent.country) !== String(child.countryId)) return no('NOT_SAME_COUNTRY', 'Different destination country');
   if (parent.parentLink) return no('IS_CHILD', 'This is itself a child-only application');
-  if (!ELIGIBLE_STATUSES.includes(parent.status)) {
+  if (!ELIGIBLE_STATUSES.includes(parent.status) || await isUnpaid(parent)) {
     if (parent.status === 'visa_rejected') return no('BAD_STATUS', 'This visa was rejected');
     const verifying = await Payment.exists({ application: parent._id, status: 'awaiting_verification' });
     if (!verifying) return no('BAD_STATUS', 'The parent application must be paid first');

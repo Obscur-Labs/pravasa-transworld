@@ -4,6 +4,7 @@ export type ApplicationStatus =
   | 'documents_approved'
   | 'payment_pending'
   | 'payment_completed'
+  | 'form_approval'
   | 'visa_processing'
   | 'embassy_review'
   | 'visa_approved'
@@ -11,31 +12,18 @@ export type ApplicationStatus =
   | 'visa_delivered';
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
-  submitted: 'Application Submitted',
-  documents_under_review: 'Documents Under Review',
-  documents_approved: 'Documents Approved',
-  payment_pending: 'Payment Pending',
-  payment_completed: 'Payment Completed',
-  visa_processing: 'Visa Processing',
-  embassy_review: 'Embassy Review',
-  visa_approved: 'Visa Approved',
-  visa_rejected: 'Visa Rejected',
-  visa_delivered: 'Visa Delivered',
+  submitted: 'Submitted',
+  documents_under_review: 'Checking papers',
+  documents_approved: 'Filling your form',
+  payment_pending: 'Payment pending',
+  payment_completed: 'Checking papers',
+  form_approval: 'Read your form',
+  visa_processing: 'With the embassy',
+  embassy_review: 'With the embassy',
+  visa_approved: 'Visa approved',
+  visa_rejected: 'Visa refused',
+  visa_delivered: 'Visa ready',
 };
-
-// The six stages every application moves through, in order. Pay at submission,
-// documents are reviewed after the payment is verified, then the embassy decides.
-export const PIPELINE_STAGES: { label: string; statuses: ApplicationStatus[] }[] = [
-  { label: 'Submitted', statuses: ['submitted', 'payment_pending'] },
-  { label: 'Payment Verified', statuses: ['payment_completed'] },
-  { label: 'Docs Review', statuses: ['documents_under_review', 'documents_approved'] },
-  { label: 'Sent to Embassy', statuses: ['visa_processing', 'embassy_review'] },
-  { label: 'Decision', statuses: ['visa_approved', 'visa_rejected'] },
-  { label: 'Delivered', statuses: ['visa_delivered'] },
-];
-
-export const stageIndexOf = (status: ApplicationStatus) =>
-  PIPELINE_STAGES.findIndex((s) => s.statuses.includes(status));
 
 export interface CountryFaq {
   question: string;
@@ -267,6 +255,7 @@ export interface Application {
     items: { name: string; appliesTo: string; requirementName: string; status: 'requested' | 'uploaded' }[];
     note: string; dueDate: string; submittedMethod: string; submittedRef: string; submittedDate: string;
   } | null;
+  filledForm?: { formId: string; name: string; sentAt: string; approvedAt: string | null; correction: string } | null;
   dispatch?: { method: '' | 'courier' | 'pickup' | 'digital'; courier: string; trackingNumber: string; notifiedAt: string | null } | null;
   referenceId: string;
   familyId?: string;

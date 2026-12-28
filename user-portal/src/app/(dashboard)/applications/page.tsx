@@ -9,7 +9,7 @@ import { getApplications, getDrafts, deleteDraft } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import type { Application } from '@/types';
-import { STATUS_LABELS } from '@/types';
+import { statusLabel } from '@/lib/caseSteps';
 
 /** Progress saved from the apply flow's "Start over", resumable at /apply?draft=<id>. */
 interface ApplicationDraft {
@@ -28,7 +28,7 @@ const DRAFT_STEPS = ['Country', 'Visa type', 'Application form'];
 const statusVariant = (s: string) => {
   if (s === 'visa_approved' || s === 'visa_delivered') return 'success';
   if (s === 'visa_rejected') return 'destructive';
-  if (s === 'payment_pending') return 'warning';
+  if (s === 'payment_pending' || s === 'form_approval') return 'warning';
   return 'info';
 };
 
@@ -180,8 +180,8 @@ export default function ApplicationsPage() {
                   <span className="text-sm text-slate-500">{formatDate(app.createdAt)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <Badge variant={statusVariant(app.status) as any} className="text-xs">
-                    {STATUS_LABELS[app.status]}
+                  <Badge variant={statusVariant(app.filledForm?.approvedAt && app.status === 'form_approval' ? 'info' : app.status) as any} className="text-xs">
+                    {statusLabel(app)}
                   </Badge>
                   <ExternalLink className="w-3.5 h-3.5 text-slate-400 ml-2 hidden sm:block" />
                 </div>
