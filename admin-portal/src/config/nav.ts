@@ -4,7 +4,7 @@ import type { BadgeKey } from '@/store/badges.store';
 import {
   LayoutDashboard, FileText, Globe2, Users, Kanban,
   Bell, MessageSquare, LayoutTemplate, Trash2, Tag, History, SlidersHorizontal, Receipt, Mail, UserRound, ScrollText,
-  BadgeCheck, QrCode, ShieldHalf, BarChart3, Briefcase, Star, Newspaper, MessageSquareText, MessageCircle, BookUser,
+  BadgeCheck, QrCode, ShieldHalf, BarChart3, Briefcase, Star, Newspaper, MessageSquareText, MessageCircle, BookUser, PlaneTakeoff, Palmtree,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -22,9 +22,11 @@ export interface NavItem {
 export const topNavItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
   { href: '/applications', label: 'Applications', icon: FileText, module: 'applications' },
+  { href: '/bookings', label: 'Travel Bookings', icon: PlaneTakeoff, module: 'bookings', badge: 'bookings' },
   { href: '/payments', label: 'Payments', icon: BadgeCheck, module: 'payments', badge: 'payments' },
   { href: '/processing', label: 'Processing Board', icon: Kanban, module: 'applications' },
   { href: '/countries', label: 'Countries & Visas', icon: Globe2, module: 'countries' },
+  { href: '/tours', label: 'Tours', icon: Palmtree, module: 'tours' },
 ];
 
 // Grouped under the "Configurations" accordion in the sidebar.

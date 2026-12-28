@@ -5,6 +5,8 @@ import Application from '../../models/Application';
 import VisaFile from '../../models/VisaFile';
 import ReceiptConfig from '../../models/ReceiptConfig';
 import { logActivity } from '../../utils/activityLog';
+import { BOOKING_LABELS, BookingKey } from '../../config/serviceInquiries';
+import Booking from '../../models/Booking';
 import { receiptNumberOf } from '../../utils/receiptData';
 import { sendSuccess } from '../../utils/response';
 
@@ -35,6 +37,7 @@ type PaidRow = {
     adultBase: number; adultVfs: number; adultFee: number; childBase: number; childVfs: number; childFee: number; gstAmount: number; paymentAmount: number;
     country?: { name: string; flag: string } | null; visaType?: { name: string } | null;
   } | null;
+  booking?: { _id: unknown; referenceId: string; service: BookingKey; paymentAmount: number; taxable: number; gstAmount: number } | null;
   user: { _id: unknown; name: string; email: string; accountType?: string; corporateType?: string; gstNumber?: string } | null;
 };
 
@@ -45,6 +48,7 @@ async function paidInRange(start: Date, end: Date): Promise<PaidRow[]> {
       select: 'referenceId adults children adultBase adultVfs adultFee childBase childVfs childFee gstAmount paymentAmount country visaType',
       populate: [{ path: 'country', select: 'name flag' }, { path: 'visaType', select: 'name' }],
     })
+    .populate('booking', 'referenceId service paymentAmount taxable gstAmount')
     .populate('user', 'name email accountType corporateType gstNumber')
     .sort({ paidAt: 1 })
     .lean() as unknown as Promise<PaidRow[]>;
@@ -57,6 +61,12 @@ const round = (n: number) => Math.round(n * 100) / 100;
  * A part payment carries its share of each, and returned money takes its share back.
  */
 function splitOf(p: PaidRow) {
+  const b = p.booking;
+  if (b) {
+    // Staff write the taxable part and the GST of a booking with its price.
+    const share = b.paymentAmount > 0 ? p.amount / b.paymentAmount : 1;
+    return { taxable: round(b.taxable * share), gst: round(b.gstAmount * share), passThrough: round((b.paymentAmount - b.taxable - b.gstAmount) * share) };
+  }
   const a = p.application;
   if (!a) return { taxable: 0, gst: 0, passThrough: p.amount };
   const taxable = a.adults * (a.adultFee || 0) + a.children * (a.childFee || 0);
@@ -89,15 +99,16 @@ export const getRevenueReport = async (req: AdminRequest, res: Response): Promis
     passThrough += s.passThrough;
     discounts += p.discountApplied || 0;
     const c = p.application?.country;
-    addTo(byCountry, c?.name || 'Unknown', c?.name || 'Unknown', p.amount, c?.flag);
+    const travel = p.booking && BOOKING_LABELS[p.booking.service];
+    addTo(byCountry, travel || c?.name || 'Unknown', travel || c?.name || 'Unknown', p.amount, c?.flag);
     const v = p.application?.visaType?.name || 'Unknown';
-    addTo(byVisa, `${c?.name}|${v}`, `${c?.name || ''} · ${v}`, p.amount);
+    addTo(byVisa, travel || `${c?.name}|${v}`, travel || `${c?.name || ''} · ${v}`, p.amount);
     const day = new Date(new Date(p.paidAt).getTime() + 5.5 * 3600000).toISOString().slice(0, 10);
     byDay.set(day, (byDay.get(day) || 0) + p.amount);
   }
 
-  const [given] = await Application.aggregate([{ $match: { discountAt: { $gte: r.start, $lte: r.end } } }, { $group: { _id: null, t: { $sum: '$discount' } } }]);
-  discounts += given?.t || 0;
+  const given = [{ $match: { discountAt: { $gte: r.start, $lte: r.end } } }, { $group: { _id: null, t: { $sum: '$discount' } } }];
+  for (const [sum] of [await Application.aggregate(given), await Booking.aggregate(given)]) discounts += sum?.t || 0;
 
   const trend: { date: string; revenue: number }[] = [];
   for (let t = r.start.getTime(); t <= r.end.getTime() && trend.length < 400; t += DAY) {
@@ -124,14 +135,14 @@ async function gstRows(start: Date, end: Date) {
   // The same numbers as printed on the receipts.
   const seqOf = new Map<string, number>();
   const earlier = await Payment.aggregate([
-    { $match: { status: { $in: ['completed', 'cancelled'] }, application: { $in: rows.map((r) => r.application?._id).filter(Boolean) } } },
+    { $match: { status: { $in: ['completed', 'cancelled'] }, $or: [{ application: { $in: rows.map((r) => r.application?._id).filter(Boolean) } }, { booking: { $in: rows.map((r) => r.booking?._id).filter(Boolean) } }] } },
     { $sort: { paidAt: 1, _id: 1 } },
-    { $group: { _id: '$application', ids: { $push: '$_id' } } },
+    { $group: { _id: { $ifNull: ['$booking', '$application'] }, ids: { $push: '$_id' } } },
   ]);
   for (const e of earlier) (e.ids as unknown[]).forEach((id, i) => seqOf.set(String(id), i + 1));
 
   return rows.map((p) => {
-    const a = p.application;
+    const a = p.booking || p.application;
     const s = splitOf(p);
     const gstin = (p.user?.accountType === 'corporate' && p.user.gstNumber) ? p.user.gstNumber.toUpperCase() : '';
     const placeOfSupply = gstin ? gstin.slice(0, 2) : ourState;

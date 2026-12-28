@@ -6,6 +6,7 @@ import { FileText, Plus, ArrowRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import BookingList from '@/components/bookings/BookingList';
 import EndingPassports from '@/components/passport/EndingPassports';
 import { getDashboard } from '@/lib/api';
 import { useAuthStore } from '@/store/auth.store';
@@ -98,6 +99,7 @@ export default function DashboardPage() {
       </section>
 
       <EndingPassports />
+      <BookingList />
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">

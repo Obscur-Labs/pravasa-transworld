@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { SERVICES } from '@/lib/services';
+import { SERVICES, serviceHref } from '@/lib/services';
 import { productOf, telHref, useBusinessInfo, websiteHref, whatsappHref } from '@/lib/business';
 
 const VISAS = [
@@ -38,7 +38,7 @@ export default function Footer() {
           <p className="text-white/70">{biz.businessHours}</p>
         </div>
         <Column title="Visas" links={VISAS} />
-        <Column title="Services" links={SERVICES.map((s) => [`/services/${s.slug}`, s.name])} />
+        <Column title="Services" links={SERVICES.map((s) => [serviceHref(s), s.name])} />
         <Column title="Company" links={COMPANY} />
       </div>
       <p className="mx-auto max-w-[1240px] border-t border-white/15 px-4 py-6 text-sm text-white/60 sm:px-6">

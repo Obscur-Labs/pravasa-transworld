@@ -48,6 +48,16 @@ export const getPublicVisaConfig = () => api.get('/public/visa-config');
 export const submitServiceInquiry = (service: string, data: Record<string, unknown>) =>
   api.post(`/public/inquiries/${service}`, data);
 
+export const getTours = () => api.get('/public/tours');
+export const getTour = (slug: string) => api.get(`/public/tours/${slug}`);
+
+// Travel bookings: flights, hotels, insurance and tours
+export const createBooking = (service: string, data: Record<string, unknown>) => api.post('/user/bookings', { ...data, service });
+export const getBookings = (application?: string) => api.get('/user/bookings', { params: { application } });
+export const getBooking = (id: string) => api.get(`/user/bookings/${id}`);
+export const answerOffer = (id: string, data: { ok: boolean; offerId: string; change?: string }) => api.post(`/user/bookings/${id}/offer`, data);
+export const getBookingFile = (id: string, file: string) => api.get(`/user/bookings/${id}/files/${file}`);
+
 // User, Countries (all active, for the apply form, ignores showOnWebsite)
 export const getActiveCountries = () => api.get('/user/countries');
 
@@ -82,10 +92,13 @@ export const addDocumentFromVault = (id: string, data: { vaultDocId: string; req
 // Live passport OCR (no persistence) used to pre-fill the editable review form.
 export const scanPassport = (formData: FormData) =>
   api.post('/user/ocr/passport', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-export const startPayment = (id: string, data: { promoCode?: string; amount?: number }) =>
-  api.post(`/user/applications/${id}/payment/start`, data);
+/** Paying works the same for a visa and for a travel booking. */
+export type PaidKind = 'applications' | 'bookings';
+export const startPayment = (kind: PaidKind, id: string, data: { promoCode?: string; amount?: number }) =>
+  api.post(`/user/${kind}/${id}/payment/start`, data);
 // Multipart so an optional screenshot can ride along with the reference.
 export const submitPayment = (
+  kind: PaidKind,
   id: string,
   data: { paymentId: string; method: 'upi' | 'bank_transfer'; utr: string; acceptedTerms: string[]; screenshot?: File | null },
 ) => {
@@ -95,7 +108,7 @@ export const submitPayment = (
   form.append('utr', data.utr);
   form.append('acceptedTerms', JSON.stringify(data.acceptedTerms));
   if (data.screenshot) form.append('screenshot', data.screenshot);
-  return api.post(`/user/applications/${id}/payment/submit`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  return api.post(`/user/${kind}/${id}/payment/submit`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
 };
 export const answerFilledForm = (id: string, data: { ok: boolean; formId: string; correction?: string }) =>
   api.post(`/user/applications/${id}/form-answer`, data);

@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
-import { Plane, Hotel, Bus, ShieldCheck, Banknote } from 'lucide-react';
+import { Plane, Hotel, Bus, ShieldCheck, Banknote, Palmtree } from 'lucide-react';
 
 // "More Services" request forms. Keys, options and rules mirror the backend's
 // config/serviceInquiries.ts, which is what actually validates a submission.
 
-export type ServiceKey = 'flight' | 'hotel' | 'transport' | 'insurance' | 'forex';
+export type ServiceKey = 'flight' | 'hotel' | 'transport' | 'insurance' | 'forex' | 'tour';
 
 export interface ServiceField {
   key: string;
@@ -24,11 +24,23 @@ export interface ServiceField {
   when?: { key: string; in: readonly string[] };
   after?: string;
   differentFrom?: string;
+  /** Any number of the options. */
+  many?: boolean;
+  /** Required as soon as this other field is filled. */
+  with?: string;
+  /** Shown once this number is above zero. */
+  showIf?: string;
+  /** A flight of a multi-city trip; the third and fourth appear on demand. */
+  leg?: number;
+  /** Names to pick from while typing. */
+  suggest?: 'airports';
 }
 
 export interface ServiceConfig {
   key: ServiceKey;
   slug: string;
+  /** Its own page, when that is not the request form. */
+  href?: string;
   name: string;
   title: string;
   tagline: string;
@@ -43,7 +55,43 @@ export interface ServiceConfig {
 const REGION = ['Domestic', 'International'] as const;
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'CAD', 'AUD', 'THB', 'SAR', 'Other'] as const;
 
+const MULTI = { section: 'Trip', when: { key: 'tripType', in: ['Multi-city'] } };
+const LEGS: ServiceField[] = [2, 3, 4].flatMap((n) => {
+  const leg = { ...MULTI, leg: n, required: n === 2 };
+  return [
+    { ...leg, key: `from${n}`, label: `Flight ${n} from`, type: 'text' as const, with: `to${n}`, suggest: 'airports' as const, span: 2 as const },
+    { ...leg, key: `to${n}`, label: `Flight ${n} to`, type: 'text' as const, with: `from${n}`, suggest: 'airports' as const, span: 2 as const },
+    { ...leg, key: `date${n}`, label: `Flight ${n} date`, type: 'date' as const, with: `from${n}`, after: n === 2 ? 'departDate' : `date${n - 1}`, span: 2 as const },
+  ];
+});
+
 export const SERVICES: ServiceConfig[] = [
+  {
+    key: 'tour',
+    slug: 'tour-package',
+    href: '/tours',
+    name: 'Tours',
+    title: 'Plan my own tour',
+    tagline: 'Tap what you like. We plan it and send you a price.',
+    description: 'Ask Pravasa Transworld to plan a tour for you: hotels, transfers, sightseeing and visa in one price.',
+    icon: Palmtree,
+    submitLabel: 'Ask for my tour',
+    consent: 'I agree to the terms and want to receive tour prices and updates on WhatsApp.',
+    highlights: ['Hotels, car and sightseeing in one price', 'Planned around your dates', 'Visa and tour handled together'],
+    fields: [
+      { key: 'region', label: 'In India or abroad', type: 'choice', section: 'Trip', required: true, options: REGION, defaultValue: 'Domestic', span: 6 },
+      { key: 'destination', label: 'Where to', type: 'text', section: 'Trip', required: true, placeholder: 'e.g. Kerala, or Bali', span: 6 },
+      { key: 'startDate', label: 'First day', type: 'date', section: 'Trip', required: true, span: 3 },
+      { key: 'endDate', label: 'Last day', type: 'date', section: 'Trip', required: true, after: 'startDate', span: 3 },
+      { key: 'style', label: 'What you like', type: 'choice', many: true, section: 'What you like', options: ['Beach', 'Mountains', 'City', 'Culture', 'Adventure', 'Family', 'Honeymoon', 'Pilgrimage'], span: 6 },
+      { key: 'category', label: 'Hotels', type: 'choice', section: 'What you like', required: true, options: ['3 star', '4 star', '5 star'], defaultValue: '4 star', span: 6 },
+      { key: 'add', label: 'Should be included', type: 'choice', many: true, section: 'What you like', options: ['Flights', 'Visa', 'All meals', 'Private car', 'Guide'], span: 6 },
+      { key: 'adults', label: 'Adults', type: 'number', section: 'People', required: true, min: 1, max: 60, defaultValue: '2', span: 3 },
+      { key: 'children', label: 'Children', type: 'number', section: 'People', min: 0, max: 30, defaultValue: '0', span: 3 },
+      { key: 'budget', label: 'Budget per person', type: 'text', section: 'People', placeholder: 'Optional, e.g. ₹30,000', span: 6 },
+      { key: 'notes', label: 'Anything else?', type: 'longtext', section: 'People', placeholder: 'Places you want to see, ages of the children, food', span: 6 },
+    ],
+  },
   {
     key: 'flight',
     slug: 'flight-booking',
@@ -58,18 +106,21 @@ export const SERVICES: ServiceConfig[] = [
     fields: [
       { key: 'tripType', label: 'Trip type', type: 'choice', section: 'Trip', required: true, options: ['One way', 'Round trip', 'Multi-city'], defaultValue: 'Round trip', span: 3 },
       { key: 'region', label: 'Travel region', type: 'choice', section: 'Trip', required: true, options: REGION, defaultValue: 'International', span: 3 },
-      { key: 'from', label: 'From', type: 'text', section: 'Trip', required: true, placeholder: 'City or airport', span: 3 },
-      { key: 'to', label: 'To', type: 'text', section: 'Trip', required: true, placeholder: 'City or airport', span: 3 },
+      { key: 'from', label: 'From', type: 'text', suggest: 'airports', section: 'Trip', required: true, placeholder: 'City or airport', span: 3 },
+      { key: 'to', label: 'To', type: 'text', suggest: 'airports', section: 'Trip', required: true, placeholder: 'City or airport', span: 3 },
       { key: 'departDate', label: 'Departure date', type: 'date', section: 'Trip', required: true, span: 3 },
       { key: 'returnDate', label: 'Return date', type: 'date', section: 'Trip', required: true, when: { key: 'tripType', in: ['Round trip'] }, after: 'departDate', span: 3 },
+      ...LEGS,
       { key: 'travelClass', label: 'Class', type: 'choice', section: 'Preferences', required: true, options: ['Economy', 'Premium economy', 'Business', 'First'], defaultValue: 'Economy', span: 6 },
       { key: 'stops', label: 'Stops', type: 'choice', section: 'Preferences', required: true, options: ['Any', 'Non-stop', '1 stop', '2+ stops'], defaultValue: 'Any', span: 6 },
       { key: 'airline', label: 'Preferred airline', type: 'text', section: 'Preferences', placeholder: 'Optional', span: 3 },
       { key: 'budget', label: 'Budget per person', type: 'text', section: 'Preferences', placeholder: 'Optional, e.g. ₹40,000', span: 3 },
+      { key: 'fare', label: 'Special fare', type: 'choice', section: 'Preferences', options: ['Regular', 'Student', 'Senior citizen'], defaultValue: 'Regular', span: 6 },
+      { key: 'gstin', label: 'GSTIN for the ticket', type: 'text', section: 'Preferences', placeholder: 'Optional, for a company', span: 6 },
       { key: 'adults', label: 'Adults (12+)', type: 'number', section: 'Passengers', required: true, min: 1, max: 9, defaultValue: '1', span: 2 },
       { key: 'children', label: 'Children (2-12)', type: 'number', section: 'Passengers', min: 0, max: 9, defaultValue: '0', span: 2 },
       { key: 'infants', label: 'Infants (under 2)', type: 'number', section: 'Passengers', min: 0, max: 9, defaultValue: '0', span: 2 },
-      { key: 'notes', label: 'Anything else?', type: 'longtext', section: 'Passengers', placeholder: 'Multi-city legs, flexible dates, baggage or meal needs', span: 6 },
+      { key: 'notes', label: 'Anything else?', type: 'longtext', section: 'Passengers', placeholder: 'Flexible dates, baggage or meal needs', span: 6 },
     ],
   },
   {
@@ -92,6 +143,9 @@ export const SERVICES: ServiceConfig[] = [
       { key: 'rooms', label: 'Rooms', type: 'number', section: 'Guests', required: true, min: 1, max: 20, defaultValue: '1', span: 2 },
       { key: 'adults', label: 'Adults', type: 'number', section: 'Guests', required: true, min: 1, max: 50, defaultValue: '2', span: 2 },
       { key: 'children', label: 'Children', type: 'number', section: 'Guests', min: 0, max: 20, defaultValue: '0', span: 2 },
+      { key: 'ages', label: 'Ages of the children', type: 'text', section: 'Guests', showIf: 'children', placeholder: 'e.g. 6, 9', span: 6 },
+      { key: 'meals', label: 'Meals', type: 'choice', section: 'Guests', options: ['Room only', 'Breakfast', 'Breakfast and dinner', 'All meals'], defaultValue: 'Breakfast', span: 6 },
+      { key: 'pets', label: 'Travelling with a pet', type: 'choice', section: 'Guests', options: ['No', 'Yes'], defaultValue: 'No', span: 6 },
       { key: 'budget', label: 'Budget per night', type: 'text', section: 'Guests', placeholder: 'Optional, e.g. ₹8,000', span: 6 },
       { key: 'notes', label: 'Anything else?', type: 'longtext', section: 'Guests', placeholder: 'Preferred area, breakfast, extra bed, accessibility needs', span: 6 },
     ],
@@ -133,6 +187,7 @@ export const SERVICES: ServiceConfig[] = [
     fields: [
       { key: 'destination', label: 'Destination country or region', type: 'text', section: 'Trip', required: true, placeholder: 'e.g. Schengen, USA, Worldwide', span: 6 },
       { key: 'purpose', label: 'Purpose of travel', type: 'choice', section: 'Trip', required: true, options: ['Tourism', 'Business', 'Study', 'Visiting family', 'Other'], defaultValue: 'Tourism', span: 6 },
+      { key: 'cover', label: 'Cover', type: 'choice', section: 'Trip', options: ['Basic', 'High', 'Help me choose'], defaultValue: 'Help me choose', span: 6 },
       { key: 'startDate', label: 'Trip starts', type: 'date', section: 'Trip', required: true, span: 3 },
       { key: 'endDate', label: 'Trip ends', type: 'date', section: 'Trip', required: true, after: 'startDate', span: 3 },
       { key: 'travellers', label: 'Travellers', type: 'number', section: 'Travellers', required: true, min: 1, max: 20, defaultValue: '1', span: 2 },
@@ -162,4 +217,7 @@ export const SERVICES: ServiceConfig[] = [
   },
 ];
 
+/** With an account, a request for one of these becomes a booking with a price to accept. */
+export const isBookingService = (key: ServiceKey) => ['flight', 'hotel', 'insurance', 'tour'].includes(key);
+export const serviceHref = (s: ServiceConfig) => s.href || `/services/${s.slug}`;
 export const serviceBySlug = (slug: string) => SERVICES.find((s) => s.slug === slug);

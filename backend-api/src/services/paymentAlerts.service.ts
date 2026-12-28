@@ -23,10 +23,11 @@ export function formatTimeLeft(minutes: number): string {
 export async function alertAdminsOfPayment(payment: IPayment, kind: 'new' | 'reminder'): Promise<void> {
   const populated = await Payment.findById(payment._id)
     .populate('application', 'referenceId')
+    .populate('booking', 'referenceId')
     .populate('user', 'name');
   if (!populated?.verifyBy || !populated.submittedAt) return;
 
-  const app = populated.application as unknown as { _id: unknown; referenceId: string } | null;
+  const app = (populated.booking || populated.application) as unknown as { _id: unknown; referenceId: string } | null;
   const customer = populated.user as unknown as { name: string } | null;
   const minutesLeft = (populated.verifyBy.getTime() - Date.now()) / 60000;
   const timeLeft = formatTimeLeft(minutesLeft);
@@ -38,7 +39,7 @@ export async function alertAdminsOfPayment(payment: IPayment, kind: 'new' | 'rem
       title: `Payment verification due in ${timeLeft}`,
       message: `${amount} from ${customer?.name || 'a customer'} for ${referenceId} (UTR ${populated.utr}) is still waiting for verification.`,
       type: 'payment_reminder',
-      application: app?._id ?? null,
+      ...(populated.booking ? { booking: app?._id } : { application: app?._id ?? null }),
     });
   }
 

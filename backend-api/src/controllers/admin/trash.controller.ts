@@ -1,7 +1,9 @@
 import { Response } from 'express';
 import { AdminRequest } from '../../middleware/adminAuth.middleware';
+import { deleteFromCloudinary } from '../../services/cloudinary.service';
 import { purgeChat } from '../../services/chat.service';
-import Trash from '../../models/Trash';
+import Trash, { ITrash } from '../../models/Trash';
+import type { IBooking } from '../../models/Booking';
 import Document from '../../models/Document';
 import Payment from '../../models/Payment';
 import VisaFile from '../../models/VisaFile';
@@ -20,6 +22,22 @@ async function purgeApplicationRelated(appId: unknown) {
   ]);
 }
 
+/** What goes for good together with a trashed record. */
+async function purgeRelated(item: Pick<ITrash, 'entityType' | 'originalId' | 'data'>) {
+  if (item.entityType === 'application') await purgeApplicationRelated(item.originalId);
+  if (item.entityType === 'user') await purgeChat(item.originalId);
+  if (item.entityType === 'tour' && item.data.photoId) await deleteFromCloudinary(String(item.data.photoId), String(item.data.photo)).catch(() => {});
+  if (item.entityType === 'booking') {
+    const b = item.data as unknown as IBooking;
+    const files = [...(b.files || []), ...(b.offer?.file ? [b.offer.file] : [])];
+    await Promise.all([
+      Payment.deleteMany({ booking: item.originalId }),
+      Notification.deleteMany({ booking: item.originalId }),
+      ...files.map((f) => deleteFromCloudinary(f.publicId, f.url).catch((err) => console.error('Booking file delete failed', err))),
+    ]);
+  }
+}
+
 export const TRASH_RETENTION_DAYS = 30;
 const DAY = 86400000;
 
@@ -27,7 +45,7 @@ const DAY = 86400000;
 async function purgeExpired() {
   const expired = await Trash.find({ deletedAt: { $lt: new Date(Date.now() - TRASH_RETENTION_DAYS * DAY) } });
   for (const i of expired) {
-    if (i.entityType === 'application') await purgeApplicationRelated(i.originalId);
+    await purgeRelated(i);
     await i.deleteOne();
   }
 }
@@ -81,8 +99,7 @@ export const deleteTrashItem = async (req: AdminRequest, res: Response): Promise
   if (String(req.body?.confirm ?? '').trim() !== item.label.trim()) {
     sendError(res, `Type "${item.label}" to confirm`); return;
   }
-  if (item.entityType === 'application') await purgeApplicationRelated(item.originalId);
-  if (item.entityType === 'user') await purgeChat(item.originalId);
+  await purgeRelated(item);
   await item.deleteOne();
   logActivity(req, 'delete', 'Trash', `Permanently deleted ${item.label}`);
   sendSuccess(res, null, 'Item permanently deleted');
@@ -91,9 +108,7 @@ export const deleteTrashItem = async (req: AdminRequest, res: Response): Promise
 export const emptyTrash = async (req: AdminRequest, res: Response): Promise<void> => {
   if (String(req.body?.confirm ?? '') !== 'EMPTY TRASH') { sendError(res, 'Type EMPTY TRASH to confirm'); return; }
   logActivity(req, 'delete', 'Trash', 'Emptied the trash');
-  const appItems = await Trash.find({ entityType: 'application' });
-  await Promise.all(appItems.map((i) => purgeApplicationRelated(i.originalId)));
-  for (const user of await Trash.find({ entityType: 'user' }).select('originalId')) await purgeChat(user.originalId);
+  for (const item of await Trash.find()) await purgeRelated(item);
   await Trash.deleteMany({});
   sendSuccess(res, null, 'Trash emptied');
 };

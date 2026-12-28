@@ -1,6 +1,7 @@
 import Payment, { IPayment } from '../models/Payment';
 import PaymentConfig, { DEFAULT_PAYMENT_TERMS, IPaymentConfig, LEGACY_UPI_TERMS } from '../models/PaymentConfig';
 import Application, { IApplication } from '../models/Application';
+import Booking, { IBooking } from '../models/Booking';
 import PromoCode from '../models/PromoCode';
 import User from '../models/User';
 import AdminNotification from '../models/AdminNotification';
@@ -49,10 +50,11 @@ export const availableMethods = (config: IPaymentConfig): PaymentMethodChoice[] 
 
 export const METHOD_LABELS: Record<string, string> = { upi: 'UPI', bank_transfer: 'Bank transfer', cash: 'Cash', manual_override: 'Manual', online: 'Card (legacy)', credit: 'Agent credit', card: 'Card', cheque: 'Cheque' };
 
-/** The confirmations exactly as the customer sees them. */
-export const renderPaymentTerms = (config: IPaymentConfig): string[] =>
+/** The confirmations exactly as the customer sees them. For a booking they speak of the booking. */
+export const renderPaymentTerms = (config: IPaymentConfig, booking = false): string[] =>
   config.terms
     .map((t) => t.split('{hours}').join(String(config.verificationHours)).trim())
+    .map((t) => (booking ? t.replace(/visa processing/g, 'my booking').replace(/\bapplication\b/g, 'booking') : t))
     .filter(Boolean);
 
 /**
@@ -75,7 +77,21 @@ export function buildUpiLink(config: IPaymentConfig, amount: number, note: strin
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const round = (n: number) => Math.round(n * 100) / 100;
 
-type Priced = Pick<IApplication, '_id' | 'status' | 'paymentAmount' | 'discount' | 'startedUnpaid'>;
+/** What a payment is for. Both have the same money fields. */
+export type Payable = IApplication | IBooking;
+export type PayableKind = 'applications' | 'bookings';
+type PricedApplication = Pick<IApplication, '_id' | 'status' | 'paymentAmount' | 'discount' | 'startedUnpaid'>;
+type Priced = PricedApplication | Pick<IBooking, '_id' | 'service' | 'closed' | 'paymentAmount' | 'discount'>;
+
+export const isBooking = <T extends object>(p: T): p is T & IBooking => !!(p as { service?: string }).service;
+/** The field of a payment, notification or ledger line that points at it. */
+export const refTo = (p: { _id: unknown }) => (isBooking(p) ? { booking: p._id } : { application: p._id });
+export const wordFor = (p: object) => (isBooking(p) ? 'booking' : 'application');
+export const pathOf = (p: { _id: unknown }) => `/${isBooking(p) ? 'bookings' : 'applications'}/${p._id}`;
+export const findPayable = (kind: string, filter: Record<string, unknown>): Promise<Payable | null> =>
+  (kind === 'bookings' ? Booking.findOne(filter).exec() : Application.findOne(filter).exec());
+export const payableOf = (payment: Pick<IPayment, 'application' | 'booking'>) =>
+  findPayable(payment.booking ? 'bookings' : 'applications', { _id: payment.booking || payment.application });
 
 export interface Money {
   /** Full price with GST, before any discount. */
@@ -90,7 +106,7 @@ export interface Money {
   extra: number;
 }
 
-/** The money of one application, from the sums of its completed payments. */
+/** The money of one application or booking, from the sums of its completed payments. */
 export function moneyFrom(app: Priced, sums?: { paid: number; net: number; promo: number }): Money {
   const { paid = 0, net = 0, promo = 0 } = sums || {};
   const price = app.paymentAmount || 0;
@@ -99,7 +115,8 @@ export function moneyFrom(app: Priced, sums?: { paid: number; net: number; promo
   const returned = round(paid - net);
   // Past the embassy step only the flag counts: older applications there were paid before
   // payments were recorded. Returned money is never asked for again.
-  const open = PRE_PAYMENT_STAGES.includes(app.status) || app.startedUnpaid;
+  const open = isBooking(app) ? !app.closed
+    : PRE_PAYMENT_STAGES.includes((app as PricedApplication).status) || (app as PricedApplication).startedUnpaid;
   return {
     price, discount, promo, total, paid: round(paid), returned,
     due: open ? Math.max(0, round(total - paid)) : 0,
@@ -109,7 +126,7 @@ export function moneyFrom(app: Priced, sums?: { paid: number; net: number; promo
 
 export async function moneyOf(app: Priced): Promise<Money> {
   const [sums] = await Payment.aggregate([
-    { $match: { application: app._id, status: 'completed' } },
+    { $match: { ...refTo(app), status: 'completed' } },
     { $group: { _id: null, paid: { $sum: { $max: ['$amount', 0] } }, net: { $sum: '$amount' }, promo: { $sum: '$discountApplied' } } },
   ]);
   return moneyFrom(app, sums);
@@ -118,8 +135,13 @@ export async function moneyOf(app: Priced): Promise<Money> {
 export const isUnpaid = async (app: Priced): Promise<boolean> => (await moneyOf(app)).due > 0;
 
 /** After any change to the money: moves the application on when it is all paid, or reopens the payment. */
-export async function settle(applicationId: unknown): Promise<Money> {
-  const app = await Application.findByIdAndUpdate(applicationId, { $inc: { moneyVersion: 1 } }, { new: true });
+export async function settle(owner: Payable): Promise<Money> {
+  if (isBooking(owner)) {
+    const booking = await Booking.findByIdAndUpdate(owner._id, { $inc: { moneyVersion: 1 } }, { new: true });
+    if (!booking) throw new Error('Booking not found');
+    return moneyOf(booking);
+  }
+  const app = await Application.findByIdAndUpdate(owner._id, { $inc: { moneyVersion: 1 } }, { new: true });
   if (!app) throw new Error('Application not found');
   const { total, paid } = await moneyOf(app);
   if (total > paid) {
@@ -130,12 +152,12 @@ export async function settle(applicationId: unknown): Promise<Money> {
   return moneyOf(app);
 }
 
-export async function notifyUser(userId: unknown, notif: { title: string; message: string; type: string; application: unknown }) {
+export async function notifyUser(userId: unknown, notif: { title: string; message: string; type: string; application?: unknown; booking?: unknown }) {
   const created = await Notification.create({ user: userId, ...notif });
   try { getIO().to(`user_${userId}`).emit('notification', created); } catch (err) { console.error('Socket emission failed', err); }
 }
 
-export async function notifyAdmins(notif: { title: string; message: string; type: string; application: unknown }) {
+export async function notifyAdmins(notif: { title: string; message: string; type: string; application?: unknown; booking?: unknown }) {
   const created = await AdminNotification.create(notif);
   try { getIO().to('admin_room').emit('admin_notification', created); } catch (err) { console.error('Socket emission failed', err); }
 }
@@ -183,13 +205,13 @@ export async function approvePayment(
   if (!payment) return null;
   announceQueueChange();
 
-  const application = await Application.findById(payment.application);
-  if (!application) return payment;
-  const { due } = await settle(application._id);
+  const paidFor = await payableOf(payment);
+  if (!paidFor) return payment;
+  const { due } = await settle(paidFor);
 
   const user = await User.findById(payment.user).select('name email');
 
-  if (payment.promoCode) {
+  if (payment.promoCode && !isBooking(paidFor)) {
     await PromoCode.findByIdAndUpdate(payment.promoCode, {
       $inc: { usageCount: 1 },
       $push: {
@@ -197,8 +219,8 @@ export async function approvePayment(
           user: payment.user,
           userName: user?.name || '',
           userEmail: user?.email || '',
-          applicationId: application._id,
-          applicationRef: application.referenceId,
+          applicationId: paidFor._id,
+          applicationRef: paidFor.referenceId,
           usedAt: now,
           discountApplied: payment.discountApplied || 0,
         },
@@ -208,13 +230,13 @@ export async function approvePayment(
 
   await notifyUser(payment.user, {
     title: 'Payment Verified',
-    message: `We received your payment of ${rupees(payment.amount)} for application ${application.referenceId}. ${due > 0 ? `${rupees(due)} is left to pay.` : 'Everything is paid. Thank you.'}`,
+    message: `We received your payment of ${rupees(payment.amount)} for ${wordFor(paidFor)} ${paidFor.referenceId}. ${due > 0 ? `${rupees(due)} is left to pay.` : 'Everything is paid. Thank you.'}`,
     type: 'status_update',
-    application: application._id,
+    ...refTo(paidFor),
   });
 
   if (user) {
-    sendPaymentReviewEmail(user.email, user.name, application.referenceId, String(application._id), { verified: true, amount: payment.amount, left: due })
+    sendPaymentReviewEmail(user.email, user.name, paidFor.referenceId, { path: pathOf(paidFor), word: wordFor(paidFor) }, { verified: true, amount: payment.amount, left: due })
       .catch((err) => console.error('Payment verified email failed', err));
   }
 
@@ -247,23 +269,23 @@ export async function rejectPayment(paymentId: string, admin: Reviewer, reason: 
   if (!payment) return null;
   announceQueueChange();
 
-  const application = await Application.findById(payment.application);
-  if (!application) return payment;
-  if (application.status === 'submitted') {
-    application.status = 'payment_pending';
-    await application.save();
+  const paidFor = await payableOf(payment);
+  if (!paidFor) return payment;
+  if (!isBooking(paidFor) && paidFor.status === 'submitted') {
+    paidFor.status = 'payment_pending';
+    await paidFor.save();
   }
 
   await notifyUser(payment.user, {
     title: 'Payment Could Not Be Verified',
-    message: `We could not verify your payment for application ${application.referenceId}: ${reason}. Please check the details and submit the payment again from the application page.`,
+    message: `We could not verify your payment for ${wordFor(paidFor)} ${paidFor.referenceId}: ${reason}. Please check the details and submit the payment again from its page.`,
     type: 'payment_failed',
-    application: application._id,
+    ...refTo(paidFor),
   });
 
   const user = await User.findById(payment.user).select('name email');
   if (user) {
-    sendPaymentReviewEmail(user.email, user.name, application.referenceId, String(application._id), { verified: false, reason })
+    sendPaymentReviewEmail(user.email, user.name, paidFor.referenceId, { path: pathOf(paidFor), word: wordFor(paidFor) }, { verified: false, reason })
       .catch((err) => console.error('Payment rejected email failed', err));
   }
 

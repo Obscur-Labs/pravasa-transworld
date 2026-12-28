@@ -9,6 +9,7 @@ import { useSocket } from '@/components/providers/SocketProvider';
 import { getPendingPayments } from '@/lib/api';
 import { PaymentProofLink } from '@/components/shared/payment-proof-link';
 import { PAYMENT_METHOD_LABELS, deadlineLabel, formatCurrency } from '@/lib/utils';
+import { paidFor } from '@/lib/bookings';
 import type { PendingPayment } from '@/types';
 
 const SHOWN = 5;
@@ -51,14 +52,15 @@ export function PendingPaymentsCard() {
       <ul className="divide-y divide-border">
         {payments.slice(0, SHOWN).map((p) => {
           const deadline = p.verifyBy ? deadlineLabel(p.verifyBy) : null;
+          const on = paidFor(p);
           return (
             <li key={p._id} className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-foreground tabular-nums">{formatCurrency(p.amount)}</span>
-                  {p.application && (
-                    <Link href={`/applications/${p.application._id}`} className="font-mono text-sm text-foreground hover:underline">
-                      {p.application.referenceId}
+                  {on && (
+                    <Link href={on.href} className="font-mono text-sm text-foreground hover:underline">
+                      {on.ref}
                     </Link>
                   )}
                   {deadline && (

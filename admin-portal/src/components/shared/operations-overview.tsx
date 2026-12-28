@@ -15,7 +15,7 @@ export interface OperationsStats {
   overduePayments: number;
   inProgress: number;
   avgDeliveryDays: number | null;
-  attention: { kind: 'payment' | 'stale'; applicationId: string; referenceId: string; applicant: string; visa: string; label: string; dueInMinutes: number | null }[];
+  attention: { kind: 'payment' | 'stale'; applicationId?: string; referenceId: string; applicant: string; visa: string; label: string; dueInMinutes: number | null }[];
   statusCounts: Partial<Record<ApplicationStatus, number>>;
 }
 

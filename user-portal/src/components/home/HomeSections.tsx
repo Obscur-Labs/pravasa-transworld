@@ -6,7 +6,7 @@ import api, { getPublicCountries } from '@/lib/api';
 import { telHref, useBusinessInfo, whatsappHref } from '@/lib/business';
 import { useHasSession } from '@/lib/useHasSession';
 import { useVisaConfigLabels } from '@/lib/useVisaConfigLabels';
-import { SERVICES } from '@/lib/services';
+import { SERVICES, serviceHref } from '@/lib/services';
 import CountryCard from '@/components/countries/CountryCard';
 import type { Country } from '@/types';
 
@@ -133,12 +133,12 @@ export default function HomeSections() {
 
       <section className="pt-16 sm:pt-20">
         <h2 className={H2}>The rest of your trip</h2>
-        <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {SERVICES.map(({ key, slug, name, icon: Icon }) => (
-            <Link key={key} href={`/services/${slug}`} className="flex items-center gap-3.5 rounded-[18px] border-2 border-slate-200 p-3.5 font-bold transition-colors hover:border-brand-600 hover:bg-brand-50">
+        <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {SERVICES.map((s) => { const { name, icon: Icon } = s; return (
+            <Link key={s.key} href={serviceHref(s)} className="flex items-center gap-3.5 rounded-[18px] border-2 border-slate-200 p-3.5 font-bold transition-colors hover:border-brand-600 hover:bg-brand-50">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-brand-950 text-white"><Icon className="h-5 w-5" aria-hidden /></span>{name}
             </Link>
-          ))}
+          ); })}
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { getBadges } from '@/lib/api';
 
-export type BadgeKey = 'payments' | 'inquiries' | 'chat';
+export type BadgeKey = 'payments' | 'inquiries' | 'chat' | 'bookings';
 
 interface BadgesState {
   counts: Partial<Record<BadgeKey, number>>;

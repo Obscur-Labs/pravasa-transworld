@@ -1,4 +1,5 @@
 import Application from '../models/Application';
+import Booking from '../models/Booking';
 import Chat, { ChatBy, ChatMessage, IChatMessage } from '../models/Chat';
 import User from '../models/User';
 import { getIO } from '../utils/socket';
@@ -13,10 +14,13 @@ export const MAX_TEXT = 2000;
 interface SayOptions {
   name?: string;
   application?: unknown;
+  booking?: unknown;
   applicationRef?: string;
   file?: { url: string; publicId: string; name: string };
   /** False when a staff message is not a reply, such as a reminder. */
   answers?: boolean;
+  /** No alert to the team, because another one goes out for the same thing. */
+  quiet?: boolean;
   /** Email the customer even while earlier messages are unread. */
   alwaysEmail?: boolean;
 }
@@ -31,7 +35,7 @@ function ping(userId: unknown, toCustomer: boolean) {
 
 export async function say(userId: unknown, by: ChatBy, text: string, opts: SayOptions = {}): Promise<IChatMessage> {
   const message = await ChatMessage.create({
-    user: userId, by, text, name: opts.name || '', application: opts.application || null, applicationRef: opts.applicationRef || '', file: opts.file || null,
+    user: userId, by, text, name: opts.name || '', application: opts.application || null, booking: opts.booking || null, applicationRef: opts.applicationRef || '', file: opts.file || null,
   });
   // Notes and automatic steps leave the list of chats as it is: that shows what people wrote.
   if (by === 'note' || by === 'auto') { ping(userId, by === 'auto'); return message; }
@@ -50,7 +54,7 @@ export async function say(userId: unknown, by: ChatBy, text: string, opts: SayOp
   ping(userId, true);
 
   // One alert for a run of messages: the next goes out after the team answers, or the customer reads.
-  if (by === 'customer' && !before?.ask) {
+  if (by === 'customer' && !before?.ask && !opts.quiet) {
     await notifyAdmins({ title: 'New chat message', message: `${opts.name || 'A customer'}: ${short}`, type: 'chat_message', application: null })
       .catch((err) => console.error('Chat alert failed', err));
   }
@@ -67,12 +71,12 @@ function emailCustomer(userId: unknown, body: string) {
   }).catch((err) => console.error('Chat email failed', err));
 }
 
-/** A step of an application, repeated in the chat. Never stops the action behind it. */
-export async function sayStep(userId: unknown, text: string, application: unknown): Promise<void> {
-  if (!application) return;
+/** A step of an application or booking, repeated in the chat. Never stops the action behind it. */
+export async function sayStep(userId: unknown, text: string, application: unknown, booking?: unknown): Promise<void> {
+  if (!application && !booking) return;
   try {
-    const app = await Application.findById(application).select('referenceId').lean();
-    await say(userId, 'auto', text, { application, applicationRef: app?.referenceId });
+    const of = booking ? await Booking.findById(booking).select('referenceId').lean() : await Application.findById(application).select('referenceId').lean();
+    await say(userId, 'auto', text, { application, booking, applicationRef: of?.referenceId });
   } catch (err) { console.error('Chat step failed', err); }
 }
 
@@ -93,7 +97,7 @@ export async function sayFile(userId: unknown, by: ChatBy, upload: Express.Multe
 }
 
 const show = (m: IChatMessage, forStaff: boolean) => ({
-  _id: m._id, by: m.by, text: m.text, applicationRef: m.applicationRef, application: m.application, fileName: m.file?.name || '', createdAt: m.createdAt,
+  _id: m._id, by: m.by, text: m.text, applicationRef: m.applicationRef, application: m.application, booking: m.booking, fileName: m.file?.name || '', createdAt: m.createdAt,
   ...(forStaff ? { name: m.name } : {}),
 });
 export const showMessage = show;

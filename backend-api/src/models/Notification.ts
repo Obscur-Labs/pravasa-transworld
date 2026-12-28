@@ -18,6 +18,7 @@ export interface INotification extends Document {
   message: string;
   type: NotificationType;
   application: mongoose.Types.ObjectId | null;
+  booking: mongoose.Types.ObjectId | null;
   read: boolean;
   createdAt: Date;
 }
@@ -29,15 +30,16 @@ const NotificationSchema = new Schema<INotification>(
     message: { type: String, required: true },
     type: { type: String, required: true },
     application: { type: Schema.Types.ObjectId, ref: 'Application', default: null },
+    booking: { type: Schema.Types.ObjectId, ref: 'Booking', default: null },
     read: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
 
-// Every update about an application also shows in the customer's chat.
+// Every update about an application or booking also shows in the customer's chat.
 NotificationSchema.post('save', (n) => {
-  if (!n.application) return;
-  import('../services/chat.service').then(({ sayStep }) => sayStep(n.user, n.message, n.application)).catch((err) => console.error('Chat step failed', err));
+  if (!n.application && !n.booking) return;
+  import('../services/chat.service').then(({ sayStep }) => sayStep(n.user, n.message, n.application, n.booking)).catch((err) => console.error('Chat step failed', err));
 });
 
 export default mongoose.model<INotification>('Notification', NotificationSchema);

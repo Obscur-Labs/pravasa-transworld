@@ -1,4 +1,6 @@
 import Application from '../models/Application';
+import Booking from '../models/Booking';
+import type { BookingKey } from '../config/serviceInquiries';
 
 const digits = (n: number) => String(Math.floor(10 ** (n - 1) + Math.random() * 9 * 10 ** (n - 1)));
 
@@ -9,6 +11,17 @@ export async function newReferenceId(): Promise<string> {
     if (!(await Application.exists({ referenceId: candidate }))) return candidate;
   }
   return `PRS-UNI-${digits(7)}`;
+}
+
+export const BOOKING_CODES: Record<BookingKey, string> = { flight: 'FLT', hotel: 'HTL', insurance: 'INS', tour: 'TUR' };
+
+/** Booking number, by what is booked: PRS-FLT-24817. */
+export async function newBookingReference(service: BookingKey): Promise<string> {
+  for (let i = 0; i < 10; i++) {
+    const candidate = `PRS-${BOOKING_CODES[service]}-${digits(5)}`;
+    if (!(await Booking.exists({ referenceId: candidate }))) return candidate;
+  }
+  return `PRS-${BOOKING_CODES[service]}-${digits(7)}`;
 }
 
 /** Family group shared by an order and any child-only orders linked to it: FAM-0193. */

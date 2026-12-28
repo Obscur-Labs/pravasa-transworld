@@ -8,19 +8,16 @@ const ICONS: Record<StepId, typeof FileText> = {
   documents: FileText, approval: PenLine, centre: Building2, embassy: Landmark, sending: Send, done: PartyPopper,
 };
 
-/** The steps of one visa: across on a wide screen, down on a phone. */
-export default function StepRoad({ app, times = false, className }: { app: Application; times?: boolean; className?: string }) {
-  const steps = stepsOf(app);
-  const at = stepNow(app);
-  const reached = stepTimes(app);
-  const refused = isRefused(app);
+interface RoadStep { id: string; name: string; icon: typeof FileText; time?: string }
 
+/** Steps across on a wide screen, down on a phone. */
+export function Road({ steps, at, refused = false, className }: { steps: RoadStep[]; at: number; refused?: boolean; className?: string }) {
   return (
     <ol className={cn('grid grid-cols-1 rounded-[20px] border-t-4 bg-white p-5 shadow-[0_18px_44px_rgb(11_11_13/.16)] md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:px-3', refused ? 'border-red-600' : 'border-brand-600', className)}>
       {steps.map((step, i) => {
         const done = i < at;
         const now = i === at;
-        const Icon = done ? Check : now && refused ? X : ICONS[step.id];
+        const Icon = done ? Check : now && refused ? X : step.icon;
         return (
           <li key={step.id} aria-current={now ? 'step' : undefined}
             className="relative flex items-center gap-3.5 pb-4 last:pb-0 md:flex-col md:gap-2.5 md:px-1.5 md:pb-0 md:text-center">
@@ -34,11 +31,18 @@ export default function StepRoad({ app, times = false, className }: { app: Appli
             <span className={cn('leading-tight', now ? 'font-extrabold text-brand-950' : done ? 'font-semibold text-brand-950' : 'font-semibold text-slate-500')}>
               {now && refused ? 'Refused' : step.name}
               {done && <span className="sr-only"> (done)</span>}
-              {times && (done || now) && reached[i] && <span className="mt-1 block text-xs font-medium text-slate-500">{formatDateTimeIST(reached[i])}</span>}
+              {(done || now) && step.time && <span className="mt-1 block text-xs font-medium text-slate-500">{formatDateTimeIST(step.time)}</span>}
             </span>
           </li>
         );
       })}
     </ol>
   );
+}
+
+/** The steps of one visa. */
+export default function StepRoad({ app, times = false, className }: { app: Application; times?: boolean; className?: string }) {
+  const reached = stepTimes(app);
+  return <Road at={stepNow(app)} refused={isRefused(app)} className={className}
+    steps={stepsOf(app).map((s, i) => ({ ...s, icon: ICONS[s.id], time: times ? reached[i] : undefined }))} />;
 }

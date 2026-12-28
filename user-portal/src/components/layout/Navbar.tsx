@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import InstallAppButton from '@/components/pwa/InstallAppButton';
 import { useHasSession } from '@/lib/useHasSession';
-import { SERVICES } from '@/lib/services';
+import { SERVICES, serviceHref } from '@/lib/services';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const NAV_LINKS = [
@@ -50,14 +50,14 @@ export default function Navbar() {
               <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" sideOffset={8} className="w-64 rounded-2xl border-slate-200 bg-white p-2 shadow-xl">
-              {SERVICES.map(({ key, slug, name, icon: Icon }) => (
-                <DropdownMenuItem key={key} asChild className="cursor-pointer rounded-xl px-3 py-2.5 focus:bg-brand-50">
-                  <Link href={`/services/${slug}`} className="flex items-center gap-3">
+              {SERVICES.map((s) => { const { name, icon: Icon } = s; return (
+                <DropdownMenuItem key={s.key} asChild className="cursor-pointer rounded-xl px-3 py-2.5 focus:bg-brand-50">
+                  <Link href={serviceHref(s)} className="flex items-center gap-3">
                     <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-950 text-white"><Icon className="h-4 w-4" aria-hidden /></span>
                     <span className="font-semibold text-slate-900">{name}</span>
                   </Link>
                 </DropdownMenuItem>
-              ))}
+              ); })}
             </DropdownMenuContent>
           </DropdownMenu>
           {NAV_LINKS.slice(1).map((l) => <Link key={l.href} href={l.href} className={LINK}>{l.label}</Link>)}
@@ -77,7 +77,7 @@ export default function Navbar() {
       {open && (
         <div className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 xl:hidden">
           <nav className="grid grid-cols-2 gap-1" aria-label="Menu">
-            {[...NAV_LINKS, ...SERVICES.map((s) => ({ href: `/services/${s.slug}`, label: s.name }))].map((l) => (
+            {[...NAV_LINKS, ...SERVICES.map((s) => ({ href: serviceHref(s), label: s.name }))].map((l) => (
               <Link key={l.href} href={l.href} onClick={close} className="rounded-xl px-3 py-3 font-semibold hover:bg-slate-50">{l.label}</Link>
             ))}
           </nav>

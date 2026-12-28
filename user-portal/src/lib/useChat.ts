@@ -8,6 +8,7 @@ export interface ChatMessage {
   /** Staff screens only: who wrote it. */
   name?: string;
   application: string | null;
+  booking?: string | null;
   applicationRef: string;
   fileName: string;
   createdAt: string;

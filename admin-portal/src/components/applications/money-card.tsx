@@ -10,7 +10,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { toast } from '@/components/ui/use-toast';
 import { PaymentProofLink } from '@/components/shared/payment-proof-link';
 import { PaymentReviewActions } from '@/components/shared/payment-review-actions';
-import { cancelPayment, downloadApplicationReceipt, recordMoney, setDiscount } from '@/lib/api';
+import { cancelPayment, downloadApplicationReceipt, downloadBookingReceipt, recordMoney, setDiscount, type MoneyKind } from '@/lib/api';
 import { usePermissions } from '@/lib/usePermissions';
 import { PAYMENT_METHOD_LABELS, formatCurrency, formatDate } from '@/lib/utils';
 import type { Application, Money, Payment, PaymentStatus } from '@/types';
@@ -27,9 +27,9 @@ const METHODS = ['cash', 'upi', 'bank_transfer', 'card', 'cheque'];
 
 type Open = 'in' | 'back' | 'discount' | null;
 
-/** Price, discount, paid and left of one application, with every payment under it. */
-export function MoneyCard({ application, money, payments, onDone }: {
-  application: Application; money: Money; payments: Payment[]; onDone: () => void;
+/** Price, discount, paid and left of one application or booking, with every payment under it. */
+export function MoneyCard({ kind = 'applications', application, money, payments, onDone }: {
+  kind?: MoneyKind; application: Pick<Application, '_id' | 'referenceId' | 'moneyVersion' | 'discountNote'>; money: Money; payments: Payment[]; onDone: () => void;
 }) {
   const { can } = usePermissions();
   const manage = can('payments', 'manage');
@@ -79,14 +79,14 @@ export function MoneyCard({ application, money, payments, onDone }: {
     e.preventDefault();
     const version = application.moneyVersion || 0;
     run(() => open === 'discount'
-      ? setDiscount(application._id, { discount: Number(amount || 0), note, version })
-      : recordMoney(application._id, { kind: open as 'in' | 'back', amount: Number(amount), method, reference, note, version }),
+      ? setDiscount(kind, application._id, { discount: Number(amount || 0), note, version })
+      : recordMoney(kind, application._id, { kind: open as 'in' | 'back', amount: Number(amount), method, reference, note, version }),
     () => setOpen(null));
   };
 
   const receipt = async (p: Payment) => {
     try {
-      const r = await downloadApplicationReceipt(application._id, p._id);
+      const r = await (kind === 'bookings' ? downloadBookingReceipt : downloadApplicationReceipt)(application._id, p._id);
       const url = URL.createObjectURL(r.data as Blob);
       const a = document.createElement('a');
       a.href = url;

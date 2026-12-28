@@ -251,6 +251,7 @@ async function operationsStats(req: AdminRequest) {
     VisaFile.find({ createdAt: { $gte: new Date(now.getTime() - 30 * 86400000) } }).select('application createdAt').lean(),
     Payment.find({ status: 'awaiting_verification' }).sort({ verifyBy: 1 }).limit(5)
       .populate({ path: 'application', select: 'referenceId visaType', populate: { path: 'visaType', select: 'name' } })
+      .populate('booking', 'referenceId title')
       .populate('user', 'name').lean(),
     Application.find({ status: { $in: ['documents_under_review', 'documents_approved', 'form_approval', 'payment_completed', 'embassy_review'] }, updatedAt: { $lt: new Date(now.getTime() - STUCK_AFTER_DAYS * 86400000) } })
       .sort({ updatedAt: 1 }).limit(5).populate('user', 'name').populate('visaType', 'name').select('referenceId status updatedAt user visaType').lean(),
@@ -266,11 +267,12 @@ async function operationsStats(req: AdminRequest) {
   const attention = [
     ...waitingPayments.map((p) => {
       const app = p.application as unknown as { _id: string; referenceId: string; visaType?: { name?: string } } | null;
+      const booking = p.booking as unknown as { _id: string; referenceId: string; title: string } | null;
       const due = p.verifyBy ? new Date(p.verifyBy).getTime() - now.getTime() : null;
       return {
         kind: 'payment' as const,
-        applicationId: app?._id, referenceId: app?.referenceId || '', applicant: (p.user as unknown as { name?: string })?.name || '',
-        visa: app?.visaType?.name || '', label: 'Payment to verify', dueInMinutes: due === null ? null : Math.round(due / 60000),
+        applicationId: app?._id, referenceId: (booking || app)?.referenceId || '', applicant: (p.user as unknown as { name?: string })?.name || '',
+        visa: booking?.title || app?.visaType?.name || '', label: 'Payment to verify', dueInMinutes: due === null ? null : Math.round(due / 60000),
       };
     }),
     ...staleApps.map((a) => ({

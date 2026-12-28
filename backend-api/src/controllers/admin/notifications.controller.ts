@@ -14,6 +14,8 @@ const MODULE_OF: Record<AdminNotificationType, ModuleKey | null> = {
   status_update: 'applications',
   courier_shipped: 'applications',
   new_lead: 'inquiries',
+  new_booking: 'bookings',
+  booking_answer: 'bookings',
   payment_received: 'payments',
   payment_submitted: 'payments',
   payment_reminder: 'payments',
@@ -28,6 +30,7 @@ export const MUTABLE_CATEGORIES: Record<string, AdminNotificationType[]> = {
   applications: ['new_application', 'status_update', 'courier_shipped'],
   payments: ['payment_received', 'payment_submitted', 'payment_reminder', 'payment_failed'],
   inquiries: ['new_lead'],
+  bookings: ['new_booking', 'booking_answer'],
   chat: ['chat_message'],
   general: ['general'],
 };
@@ -60,13 +63,14 @@ export const getNotifications = async (req: AdminRequest, res: Response): Promis
     $and: [scope, tab, before && !Number.isNaN(before.getTime()) ? { createdAt: { $lt: before } } : {}],
   };
   const [notifications, unreadCount] = await Promise.all([
-    AdminNotification.find(filter).sort({ createdAt: -1 }).limit(PAGE_SIZE + 1).populate('application', 'referenceId').lean(),
+    AdminNotification.find(filter).sort({ createdAt: -1 }).limit(PAGE_SIZE + 1).populate('application', 'referenceId').populate('booking', 'referenceId').lean(),
     AdminNotification.countDocuments({ ...scope, read: false }),
   ]);
   // The application stays an id for links; its number rides along for grouping headers.
   const shaped = notifications.slice(0, PAGE_SIZE).map((n) => {
     const app = n.application as unknown as { _id: unknown; referenceId?: string } | null;
-    return { ...n, application: app?._id ?? null, applicationRef: app?.referenceId ?? '' };
+    const booking = n.booking as unknown as { _id: unknown; referenceId?: string } | null;
+    return { ...n, application: app?._id ?? null, booking: booking?._id ?? null, applicationRef: (booking || app)?.referenceId ?? '' };
   });
   sendSuccess(res, {
     notifications: shaped,

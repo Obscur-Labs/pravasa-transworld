@@ -5,6 +5,7 @@ import { FileText, Plus, ExternalLink, PencilLine, Trash2, Loader2 } from 'lucid
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import BookingList from '@/components/bookings/BookingList';
 import { getApplications, getDrafts, deleteDraft } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 import { formatDate, formatCurrency } from '@/lib/utils';
@@ -64,7 +65,7 @@ export default function ApplicationsPage() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">My Applications</h1>
-          <p className="text-slate-500 text-sm mt-1">Manage and track all your visa applications.</p>
+          <p className="text-slate-500 text-sm mt-1">Your visas, flights, hotels, insurance and tours.</p>
         </div>
         <Button asChild>
           <Link href="/apply"><Plus className="w-4 h-4" />New Application</Link>
@@ -190,6 +191,7 @@ export default function ApplicationsPage() {
           </div>
         </div>
       )}
+      <BookingList all className="mt-10" />
     </div>
   );
 }

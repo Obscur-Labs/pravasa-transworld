@@ -20,6 +20,7 @@ import { customerView } from '@/lib/caseSteps';
 import FormAnswer from '@/components/applications/FormAnswer';
 import PaymentCard from '@/components/applications/PaymentCard';
 import StepRoad from '@/components/applications/StepRoad';
+import TripExtras from '@/components/bookings/TripExtras';
 import PaymentDialog from '@/components/payment/PaymentDialog';
 import { AdditionalDocsCard, DispatchCard, ParentLinkNotice, VfsCard } from '@/components/applications/ProcessingCards';
 import type { Application, ApplicationPayment, Document as AppDocument, Money, VisaFile, DocumentRequirement, VaultDocument } from '@/types';
@@ -980,6 +981,7 @@ export default function ApplicationDetailPage() {
             <PaymentCard money={money} payment={payment} payments={payments} verificationHours={verificationHours}
               downloading={downloadingReceipt} onPay={() => setPayOpen(true)} onReceipt={handleDownloadReceipt} />
           )}
+          <TripExtras application={application} />
 
           <Card>
             <CardContent className="p-5">
@@ -1032,7 +1034,7 @@ export default function ApplicationDetailPage() {
       </div>
 
       <PaymentDialog
-        applicationId={id}
+        paidId={id}
         open={payOpen}
         onOpenChange={setPayOpen}
         promoCode={payPromo}

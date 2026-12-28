@@ -6,10 +6,15 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ServiceInquiryForm from '@/components/services/ServiceInquiryForm';
 import TalkToUs from '@/components/services/TalkToUs';
-import { SERVICES, serviceBySlug } from '@/lib/services';
+import { SERVICES, isBookingService, serviceBySlug, serviceHref } from '@/lib/services';
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://pravasatransworld.com';
 
+const BOOKING_STEPS = [
+  ['Tell us', 'Fill in the form. It takes about a minute.'],
+  ['See the price', 'We send it to you. Nothing to pay before you say yes.'],
+  ['Say yes', 'We book it, and your tickets come to you here and by email.'],
+];
 const STEPS = [
   ['Share your plan', 'Fill in the form. It takes about a minute.'],
   ['Get options', 'We send quotes on WhatsApp, usually within a few working hours.'],
@@ -72,7 +77,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm">
               <h2 className="font-extrabold text-slate-900">How it works</h2>
               <ol className="mt-3 space-y-3">
-                {STEPS.map(([title, body], i) => (
+                {(isBookingService(service.key) ? BOOKING_STEPS : STEPS).map(([title, body], i) => (
                   <li key={title} className="flex gap-3">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-white">{i + 1}</span>
                     <div>
@@ -90,11 +95,11 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
 
         <div className="mt-12">
           <h2 className="text-center text-xs font-bold uppercase tracking-widest text-slate-400">More services</h2>
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
             {others.map((s) => {
               const OtherIcon = s.icon;
               return (
-                <Link key={s.key} href={`/services/${s.slug}`}
+                <Link key={s.key} href={serviceHref(s)}
                   className="flex flex-col items-center gap-2 rounded-2xl border border-slate-100 bg-white p-4 text-center shadow-sm transition-colors hover:border-brand-200">
                   <OtherIcon className="h-5 w-5 text-brand-600" aria-hidden />
                   <span className="text-sm font-bold text-slate-700">{s.name}</span>

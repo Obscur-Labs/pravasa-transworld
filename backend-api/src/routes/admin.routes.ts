@@ -29,6 +29,8 @@ import * as payments from '../controllers/admin/payments.controller';
 import * as money from '../controllers/admin/money.controller';
 import * as ai from '../controllers/admin/ai.controller';
 import * as team from '../controllers/admin/team.controller';
+import * as bookings from '../controllers/admin/bookings.controller';
+import * as tours from '../controllers/admin/tours.controller';
 import * as chat from '../controllers/admin/chat.controller';
 import * as passports from '../controllers/admin/passports.controller';
 import * as badges from '../controllers/admin/badges.controller';
@@ -123,8 +125,8 @@ router.put('/trash/:id/restore', trash.restoreTrashItem);
 router.delete('/trash/:id', requireSuperAdmin, trash.deleteTrashItem);
 
 // Applications. Taking or returning money and discounts are payments actions, so they're checked first.
-router.post('/applications/:id/money', requireModule('payments', { level: 'manage' }), money.recordMoney);
-router.put('/applications/:id/discount', requireModule('payments', { level: 'manage' }), money.setDiscount);
+router.post('/:kind(applications|bookings)/:id/money', requireModule('payments', { level: 'manage' }), money.recordMoney);
+router.put('/:kind(applications|bookings)/:id/discount', requireModule('payments', { level: 'manage' }), money.setDiscount);
 router.use('/applications', requireModule('applications'));
 router.get('/applications', apps.getApplications);
 router.get('/applications/assignees', apps.getAssignees);
@@ -154,6 +156,26 @@ router.put('/applications/:id/dispatch', processing.updateDispatch);
 router.put('/applications/:id/parent-link', processing.updateParentLink);
 router.put('/applications/:id/embassy-reference', processing.updateEmbassyReference);
 router.route('/applications/:id/notes').get(notes.getNotes).post(notes.addNote);
+
+// Flights, hotels, insurance and tours that customers asked for
+router.use('/bookings', requireModule('bookings'));
+router.route('/bookings').get(bookings.getBookings).post(bookings.createBooking);
+router.get('/bookings/assignees', bookings.getBookingAssignees);
+router.route('/bookings/:id').get(bookings.getBooking).delete(bookings.deleteBooking);
+router.post('/bookings/:id/offer', uploadApplicationDoc.single('file'), bookings.sendOffer);
+router.post('/bookings/:id/files', uploadApplicationDoc.array('files', 10), bookings.addFiles);
+router.route('/bookings/:id/files/:file').get(bookings.getFile).delete(bookings.removeFile);
+router.put('/bookings/:id/assign', bookings.assignBooking);
+router.put('/bookings/:id/close', bookings.closeBooking);
+router.get('/bookings/:id/receipt', bookings.downloadBookingReceipt);
+
+// Ready tours
+router.use(['/tours', '/tour-rules'], requireModule('tours'));
+router.route('/tours').get(tours.getTours).post(tours.createTour);
+router.route('/tours/:id').put(tours.updateTour).delete(tours.deleteTour);
+router.patch('/tours/:id/live', tours.showTour);
+router.post('/tours/:id/photo', upload.single('photo'), tours.uploadTourPhoto);
+router.route('/tour-rules').get(tours.getTourRules).put(tours.saveTourRules);
 
 // Chat with customers
 router.use('/chats', requireModule('chat'));
@@ -239,6 +261,7 @@ router.get('/inquiries/reply-templates', inquiries.getReplyTemplates);
 router.put('/inquiries/reply-templates', inquiries.saveReplyTemplates);
 router.post('/inquiries/:kind(lead|inquiry)/:id/replies', inquiries.sendInquiryReply);
 router.patch('/inquiries/:kind(lead|inquiry)/:id/assign', inquiries.assignInquiry);
+router.post('/inquiries/inquiry/:id/booking', requireModule('bookings'), bookings.bookingFromInquiry);
 router.post('/inquiries/:kind(lead|inquiry)/:id/convert', inquiries.convertInquiry);
 
 // Activity Logs: read-only module; clearing the log is for super admins.

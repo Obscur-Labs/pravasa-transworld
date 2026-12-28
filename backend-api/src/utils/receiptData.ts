@@ -1,5 +1,8 @@
+import { showDate } from '../services/request.service';
 import ReceiptConfig, { IReceiptConfig } from '../models/ReceiptConfig';
 import Payment from '../models/Payment';
+import { BOOKING_LABELS, BookingKey } from '../config/serviceInquiries';
+import { BOOKING_CODES } from './references';
 import type { ReceiptData, CompanyInfo } from '../services/pdf.service';
 
 const DEFAULT_COMPANY: CompanyInfo = {
@@ -36,13 +39,14 @@ function findPassportNumber(formResponses: unknown): string {
   }
 }
 
-/** COUNTRY-APPNO-YY-SEQ. Cancelled entries keep their place, so a number never changes. */
-export const receiptNumberOf = (app: { country?: any; referenceId?: string } | null, paidAt: Date, seq: number) =>
-  `${(app?.country?.flag || 'XX').toUpperCase()}-${(app?.referenceId || '').split('-').pop() || '0000'}-${String(new Date(paidAt).getFullYear()).slice(-2)}-${String(seq).padStart(3, '0')}`;
+/** COUNTRY-APPNO-YY-SEQ, or FLT-BOOKINGNO-YY-SEQ. Cancelled entries keep their place, so a number never changes. */
+export const receiptNumberOf = (app: { country?: any; service?: BookingKey; referenceId?: string } | null, paidAt: Date, seq: number) =>
+  `${(app?.service ? BOOKING_CODES[app.service] : app?.country?.flag || 'XX').toUpperCase()}-${(app?.referenceId || '').split('-').pop() || '0000'}-${String(new Date(paidAt).getFullYear()).slice(-2)}-${String(seq).padStart(3, '0')}`;
 
 export async function buildReceiptData(payment: any): Promise<ReceiptData> {
-  const app = payment.application;
-  const all = await Payment.find({ application: app._id, status: { $in: ['completed', 'cancelled'] } }).sort({ paidAt: 1, _id: 1 }).lean();
+  const app = payment.booking || payment.application;
+  const booking = !!payment.booking;
+  const all = await Payment.find({ [booking ? 'booking' : 'application']: app._id, status: { $in: ['completed', 'cancelled'] } }).sort({ paidAt: 1, _id: 1 }).lean();
   const place = all.findIndex((p) => String(p._id) === String(payment._id));
   const receiptNumber = receiptNumberOf(app, payment.paidAt || new Date(), Math.max(0, place) + 1);
 
@@ -61,6 +65,7 @@ export async function buildReceiptData(payment: any): Promise<ReceiptData> {
     payment,
     appRef: app.referenceId,
     userName: user.name,
+    ...(booking ? { booking: { label: BOOKING_LABELS[app.service as BookingKey], title: app.title, dates: [app.startDate, app.endDate].filter(Boolean).map(showDate).join(' to '), cost: app.paymentAmount - app.taxable - app.gstAmount, fee: app.taxable } } : {}),
     visaType: app.visaType?.name || 'N/A',
     visaCategory: app.visaType?.visaCategory || '',
     country: app.country?.name || 'N/A',

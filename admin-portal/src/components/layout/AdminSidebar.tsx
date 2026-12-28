@@ -77,8 +77,8 @@ function NavGroup({
 
 // Sidebar sections in the order of the redesign; each lists page links by href.
 const SECTIONS: { label: string; hrefs: string[] }[] = [
-  { label: 'Operations', hrefs: ['/dashboard', '/applications', '/payments', '/processing'] },
-  { label: 'Catalogue', hrefs: ['/countries', '/promo-codes'] },
+  { label: 'Operations', hrefs: ['/dashboard', '/applications', '/bookings', '/payments', '/processing'] },
+  { label: 'Catalogue', hrefs: ['/countries', '/tours', '/promo-codes'] },
   { label: 'Customers', hrefs: ['/chat', '/users', '/agents', '/passports', '/inquiries'] },
   { label: 'Insights & Comms', hrefs: ['/reports', '/message-templates', '/testimonials', '/blog', '/notifications'] },
   { label: 'Admin', hrefs: ['/team', '/logs', '/trash'] },

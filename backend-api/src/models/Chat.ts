@@ -10,6 +10,8 @@ export interface IChatMessage extends Document {
   name: string;
   text: string;
   application: mongoose.Types.ObjectId | null;
+  booking: mongoose.Types.ObjectId | null;
+  /** The number of the application or booking. */
   applicationRef: string;
   file: { url: string; publicId: string; name: string } | null;
   createdAt: Date;
@@ -22,6 +24,7 @@ const ChatMessageSchema = new Schema<IChatMessage>(
     name: { type: String, default: '' },
     text: { type: String, default: '' },
     application: { type: Schema.Types.ObjectId, ref: 'Application', default: null },
+    booking: { type: Schema.Types.ObjectId, ref: 'Booking', default: null },
     applicationRef: { type: String, default: '' },
     file: {
       type: new Schema({ url: { type: String, required: true }, publicId: { type: String, required: true }, name: { type: String, default: '' } }, { _id: false }),

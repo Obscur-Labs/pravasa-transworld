@@ -37,7 +37,7 @@ export const parentLookupLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Per signed-in customer: chat messages, and files which cost storage.
+// Per signed-in customer: chat messages, bookings, and files which cost storage.
 const chatLimiter = (limit: number, minutes: number, message: string) => rateLimit({
   windowMs: minutes * 60 * 1000,
   limit,
@@ -46,6 +46,7 @@ const chatLimiter = (limit: number, minutes: number, message: string) => rateLim
   standardHeaders: true,
   legacyHeaders: false,
 });
+export const bookingLimiter = chatLimiter(20, 60, 'Too many requests. Please write to us in the chat.');
 export const chatTextLimiter = chatLimiter(60, 10, 'Too many messages. Please wait a few minutes.');
 export const chatFileLimiter = chatLimiter(60, 60, 'Too many files. Please try again in an hour.');
 
