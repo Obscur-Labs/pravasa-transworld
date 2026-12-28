@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import DashboardSidebar from '@/components/layout/DashboardSidebar';
+import { useRouter } from 'next/navigation';
+import { Plus } from 'lucide-react';
+import { BottomTabs, HeaderLinks, NAV_ITEMS, useNavItems } from '@/components/layout/DashboardNav';
+import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/auth.store';
 import { SocketProvider } from '@/components/providers/SocketProvider';
 import NotificationDropdown from '@/components/layout/NotificationDropdown';
@@ -18,29 +19,9 @@ interface KYCStatus { aadharFront: boolean; aadharBack: boolean; pan: boolean; }
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, _hasHydrated } = useAuthStore();
   const router = useRouter();
-  const pathname = usePathname();
-
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const [kycStatus, setKycStatus] = useState<KYCStatus | null>(null);
   const [showKYC, setShowKYC]     = useState(false);
-
-  useEffect(() => {
-    const saved = localStorage.getItem('sidebar_collapsed');
-    if (saved === 'true') setCollapsed(true);
-  }, []);
-
-  // Close mobile menu on route change
-  useEffect(() => { setMobileOpen(false); }, [pathname]);
-
-  const toggleSidebar = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('sidebar_collapsed', String(next));
-      return next;
-    });
-  };
 
   useEffect(() => {
     if (_hasHydrated && !isAuthenticated) router.push('/login');
@@ -62,31 +43,16 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       .catch(() => {});
   }, [_hasHydrated, isAuthenticated]);
 
-  // Mirrors the real chrome (sidebar + header + content) so nothing shifts once
-  // the persisted auth store rehydrates.
+  // Same header height as the real page, so nothing shifts once the saved login is read.
   if (!_hasHydrated) {
     return (
-      <div className="flex min-h-screen bg-slate-50">
-        <div className="hidden lg:flex flex-col gap-2 w-64 shrink-0 bg-white border-r border-slate-200 p-4">
-          <Skeleton className="h-8 w-40 mb-4" />
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-9 w-full rounded-lg" />)}
+      <div className="min-h-screen bg-white">
+        <div className="border-b border-slate-200">
+          <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between px-4 sm:px-6"><Skeleton className="h-9 w-36" /><Skeleton className="h-10 w-28 rounded-full" /></div>
         </div>
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-4 lg:px-6">
-            <Skeleton className="h-6 w-40 lg:hidden" />
-            <Skeleton className="hidden lg:block h-8 w-8 rounded-lg" />
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-8 rounded-lg" />
-              <Skeleton className="h-8 w-14 rounded-full" />
-            </div>
-          </div>
-          <div className="flex-1 page-container space-y-6">
-            <Skeleton className="h-8 w-64" />
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 w-full rounded-2xl" />)}
-            </div>
-            <Skeleton className="h-72 w-full rounded-2xl" />
-          </div>
+        <div className="page-container space-y-6">
+          <Skeleton className="h-40 w-full rounded-[26px]" />
+          <Skeleton className="h-72 w-full rounded-[26px]" />
         </div>
       </div>
     );
@@ -96,72 +62,33 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   return (
     <SocketProvider>
-      <div className="flex min-h-screen bg-slate-50">
-
-        {/* ── Desktop sidebar (hidden on mobile/tablet) ── */}
-        <DashboardSidebar collapsed={collapsed} />
-        <div className={`hidden lg:block flex-shrink-0 transition-[width] duration-300 ease-out motion-reduce:transition-none ${collapsed ? 'w-16' : 'w-64'}`} />
-
-        {/* ── Mobile drawer ── */}
-        {mobileOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div
-              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-              onClick={() => setMobileOpen(false)}
-            />
-            <div className="relative z-10">
-              <DashboardSidebar collapsed={false} onClose={() => setMobileOpen(false)} mobile />
-            </div>
-          </div>
-        )}
-
-        {/* ── Main content ── */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-screen">
-
-          {/* Header */}
-          <header className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-4 lg:px-6 sticky top-0 z-10 shrink-0">
-
-            {/* Mobile: hamburger + logo */}
-            <div className="flex items-center gap-3 lg:hidden">
-              <button
-                onClick={() => setMobileOpen(true)}
-                className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
-                aria-label="Open menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-              <Link href="/" className="flex items-center" aria-label="Pravasa Transworld home">
-                <img src="/logo.png" alt="" className="h-7 w-auto" />
-              </Link>
-            </div>
-
-            {/* Desktop: sidebar collapse, always in the same spot whatever the sidebar's width */}
-            <button
-              onClick={toggleSidebar}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-expanded={!collapsed}
-              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden lg:flex p-2 -ml-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
-            >
-              {collapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
-            </button>
-
-            <div className="flex items-center gap-1 sm:gap-2">
-              <NotificationDropdown />
-              <UserMenu />
-            </div>
-          </header>
-
-          <InstallBanner />
-          <div className="flex-1">
-            {children}
-          </div>
-        </main>
+      <div className="flex min-h-screen flex-col bg-white">
+        <SignedInHeader />
+        <InstallBanner />
+        <main className="flex-1 pb-24 lg:pb-10">{children}</main>
+        <BottomTabs />
       </div>
 
       {showKYC && kycStatus && (
         <KYCModal initialStatus={kycStatus} onComplete={() => setShowKYC(false)} />
       )}
     </SocketProvider>
+  );
+}
+
+function SignedInHeader() {
+  const items = useNavItems();
+  return (
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
+      <div className="mx-auto flex min-h-[72px] max-w-[1240px] items-center gap-2 px-4 sm:px-6">
+        <Link href="/" className="mr-auto shrink-0" aria-label="Pravasa Transworld home">
+          <img src="/logo.png" alt="" width={1236} height={368} className="h-9 w-auto sm:h-10" />
+        </Link>
+        <HeaderLinks items={items} />
+        <Button asChild className="ml-1 hidden sm:inline-flex"><Link href="/apply"><Plus className="h-4 w-4" aria-hidden />Apply</Link></Button>
+        <NotificationDropdown />
+        <UserMenu links={items.filter((i) => i !== NAV_ITEMS[0])} />
+      </div>
+    </header>
   );
 }

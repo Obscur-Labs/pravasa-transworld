@@ -57,13 +57,13 @@ export default function AboutContent() {
         </div>
       </section>
 
-      <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 bg-[#f4f2ee]">
+      <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 bg-slate-50">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl font-extrabold text-brand-950 mb-8">Why Pravasa</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {REASONS.map(({ icon: Icon, title, text }) => (
               <div key={title} className="rounded-2xl border border-slate-200 bg-white p-6">
-                <Icon className="w-6 h-6 text-gold-600 mb-3" aria-hidden />
+                <Icon className="w-6 h-6 text-brand-600 mb-3" aria-hidden />
                 <h3 className="text-lg font-bold text-brand-950 mb-1.5">{title}</h3>
                 <p className="text-sm text-slate-500 leading-relaxed">{text}</p>
               </div>

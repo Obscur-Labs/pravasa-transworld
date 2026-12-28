@@ -83,7 +83,7 @@ const serviceSchema = {
 // on the live site until the next deploy.
 export default function LandingPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc]">
+    <div className="min-h-screen flex flex-col bg-white">
       <JsonLd data={organizationSchema} />
       <JsonLd data={websiteSchema} />
       <JsonLd data={serviceSchema} />

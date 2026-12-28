@@ -68,12 +68,12 @@ export default function NotificationsPage() {
         <div className="flex items-center gap-2">
           {unreadCount > 0 && (
             <Button variant="outline" size="sm" onClick={handleMarkAll}>
-              <CheckCheck className="w-4 h-4 mr-2" />Mark all read
+              <CheckCheck className="w-4 h-4" />Mark all read
             </Button>
           )}
           {notifications.length > 0 && (
-            <Button variant="outline" size="sm" onClick={handleDeleteAll} className="text-red-500 hover:text-red-700 hover:border-red-300">
-              <Trash2 className="w-4 h-4 mr-2" />Delete all
+            <Button variant="outline" size="sm" onClick={handleDeleteAll} className="text-red-700 hover:text-white">
+              <Trash2 className="w-4 h-4" />Delete all
             </Button>
           )}
         </div>

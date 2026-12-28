@@ -90,7 +90,7 @@ export default function ProfilePage() {
           <button
             onClick={() => fileRef.current?.click()}
             disabled={uploadingPhoto}
-            className="absolute -bottom-1 -right-1 w-7 h-7 bg-brand-900 hover:bg-brand-800 text-white rounded-full flex items-center justify-center shadow-md transition-colors disabled:opacity-60"
+            className="absolute -bottom-1 -right-1 w-7 h-7 bg-brand-600 hover:bg-brand-950 text-white rounded-full flex items-center justify-center shadow-md transition-colors disabled:opacity-60"
             title="Change photo"
           >
             {uploadingPhoto ? (
@@ -115,7 +115,7 @@ export default function ProfilePage() {
             variant="outline"
             className={`mt-2 text-xs capitalize ${
               user.accountType === 'corporate'
-                ? 'border-gold-300 text-gold-700 bg-gold-50'
+                ? 'border-brand-300 text-brand-700 bg-brand-50'
                 : 'border-brand-300 text-brand-700 bg-brand-50'
             }`}
           >
@@ -186,12 +186,12 @@ export default function ProfilePage() {
         <Button
           onClick={handleSave}
           disabled={saving}
-          className="w-full h-10 bg-brand-900 hover:bg-brand-800 text-white font-medium"
+          className="w-full"
         >
           {saving ? (
             <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
           ) : (
-            <Save className="w-4 h-4 mr-2" />
+            <Save className="w-4 h-4" />
           )}
           {saving ? 'Saving…' : 'Save Changes'}
         </Button>
@@ -204,9 +204,9 @@ export default function ProfilePage() {
         <Button
           variant="outline"
           onClick={handleLogout}
-          className="border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 hover:text-red-700 font-medium"
+          className="text-red-700 hover:text-white"
         >
-          <LogOut className="w-4 h-4 mr-2" />
+          <LogOut className="w-4 h-4" />
           Sign Out
         </Button>
       </div>

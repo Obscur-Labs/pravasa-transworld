@@ -52,7 +52,7 @@ export function BrandingCard({ value, onChange }: { value: BrandingValue; onChan
     <Card className="mt-6">
       <CardContent className="p-6">
         <h2 className="font-semibold text-foreground">Branding</h2>
-        <p className="text-xs text-muted-foreground mt-0.5">Used on customer emails and receipts. The website keeps its built-in navy and gold.</p>
+        <p className="text-xs text-muted-foreground mt-0.5">Used on customer emails and receipts. The website keeps its own black, white and blue.</p>
         <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-lg border border-border p-4 flex flex-col items-center justify-center text-center">
             {value.logoUrl

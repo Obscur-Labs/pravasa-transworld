@@ -38,22 +38,22 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
   const others = SERVICES.filter((s) => s.key !== service.key);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc]">
+    <div className="min-h-screen flex flex-col bg-white">
       <Navbar />
 
-      <section className="bg-white border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 text-center">
-          <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 border border-brand-100">
+      <section className="page-hero text-white">
+        <div className="max-w-7xl mx-auto px-6 sm:px-11 py-10 sm:py-14">
+          <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-white">
             <Icon className="h-7 w-7 text-brand-600" aria-hidden />
           </span>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">{service.title}</h1>
-          <p className="mt-4 text-slate-500 font-medium max-w-xl mx-auto text-[15px] leading-relaxed">{service.tagline}</p>
+          <h1 className="display text-[clamp(40px,6vw,72px)]">{service.title}</h1>
+          <p className="mt-4 text-white/85 max-w-xl text-lg">{service.tagline}</p>
         </div>
       </section>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] gap-6 lg:gap-8 items-start">
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-8 shadow-[0_20px_50px_rgba(11,46,61,0.04)]">
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-8">
             <ServiceInquiryForm serviceKey={service.key} />
           </div>
 

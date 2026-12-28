@@ -67,7 +67,7 @@ function OtpBoxes({ value, onChange }: { value: string[]; onChange: (v: string[]
           onKeyDown={(e) => handleKeyDown(i, e)}
           onPaste={handlePaste}
           onFocus={(e) => e.target.select()}
-          className="w-11 h-13 text-center text-xl font-bold rounded-xl border-2 border-slate-200 bg-slate-50 focus:border-brand-500 focus:bg-white focus:outline-none transition-all"
+          className="w-11 h-13 text-center text-xl font-bold min-w-0 rounded-[10px] border border-slate-300 bg-white"
           style={{ height: '3.25rem' }}
         />
       ))}
@@ -184,30 +184,32 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
+    <div className="min-h-screen bg-white flex items-center justify-center p-4 sm:p-6">
+      <div className="grid w-full max-w-[980px] overflow-hidden rounded-3xl border border-slate-200 md:grid-cols-2">
+      <img src="/photos/site-2.jpg" alt="" className="hidden h-full min-h-[480px] w-full object-cover md:block" />
+      <div className="self-center p-6 sm:p-12">
+        <div className="mb-7">
           {/* The wordmark carries the name, so no text label repeats it. */}
           <Link href="/" className="inline-flex mb-6" aria-label="Pravasa Transworld home">
             <img
               src="/logo.png"
               alt="Pravasa Transworld"
-              width={1841}
-              height={516}
+              width={1236}
+              height={368}
               className="h-10 w-auto"
             />
           </Link>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-[34px] font-extrabold leading-tight">
             {step === 'form' ? 'Welcome back' : 'Check your email'}
           </h1>
-          <p className="text-slate-500 text-sm mt-2">
+          <p className="text-slate-500 mt-1.5">
             {step === 'form'
               ? 'Enter your email to receive a login code.'
               : `We sent a 6-digit code to ${form.email}`}
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
+        <div>
           {step === 'form' ? (
             <form onSubmit={handleSendOTP} className="space-y-5">
               <div>
@@ -265,6 +267,7 @@ export default function LoginPage() {
             </form>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

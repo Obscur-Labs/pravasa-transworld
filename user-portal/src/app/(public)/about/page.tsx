@@ -31,10 +31,9 @@ export default function AboutPage() {
     <div className="min-h-screen flex flex-col bg-white">
       <JsonLd data={aboutSchema} />
       <Navbar />
-      <section className="bg-gradient-to-br from-brand-950 to-brand-800 text-white">
+      <section className="page-hero text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
-          <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-3">About us</p>
-          <h1 className="text-4xl sm:text-5xl font-extrabold leading-tight max-w-3xl">Your visa partner from Surat, Gujarat</h1>
+          <h1 className="display text-[clamp(40px,6vw,72px)] max-w-3xl">Your visa partner from Surat, Gujarat</h1>
           <p className="mt-5 text-lg text-white/80 max-w-2xl leading-relaxed">
             Pravasa Transworld Pvt Ltd helps Indian travellers get e-visas, Schengen visas and arrival cards online, with
             careful document checks and updates on WhatsApp.

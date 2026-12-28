@@ -12,7 +12,7 @@ interface Review {
 
 const Stars = ({ n, size = 'w-4 h-4' }: { n: number; size?: string }) => (
   <span className="flex gap-0.5" aria-label={`${n} out of 5 stars`}>
-    {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`${size} ${i <= n ? 'fill-gold-500 text-gold-500' : 'text-slate-300'}`} />)}
+    {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`${size} ${i <= n ? 'fill-amber-500 text-amber-500' : 'text-slate-300'}`} />)}
   </span>
 );
 
@@ -64,10 +64,9 @@ export default function Testimonials() {
 
   return (
     <>
-      <section className="bg-gradient-to-br from-brand-950 to-brand-800 text-white">
+      <section className="page-hero text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-          <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-3">Customer reviews</p>
-          <h1 className="text-4xl sm:text-5xl font-extrabold">What travellers say</h1>
+          <h1 className="display text-[clamp(40px,6vw,72px)]">What travellers say</h1>
           {summary && summary.count > 0 ? (
             <div className="mt-5 flex items-center gap-3">
               <span className="text-4xl font-extrabold">{summary.average.toFixed(1)}</span>
@@ -113,15 +112,15 @@ export default function Testimonials() {
           )}
           {hasMore && !loading && (
             <div className="mt-6 text-center">
-              <button type="button" onClick={() => setPage((p) => p + 1)} className="rounded-lg border border-brand-950 px-5 py-2.5 text-sm font-bold text-brand-950 hover:bg-brand-950 hover:text-white">Load more</button>
+              <button type="button" onClick={() => setPage((p) => p + 1)} className="btn-key btn-key-line">Load more</button>
             </div>
           )}
         </div>
       </section>
 
-      <section className="py-14 px-4 sm:px-6 lg:px-8 bg-[#f4f2ee]">
+      <section className="py-14 px-4 sm:px-6 lg:px-8 bg-slate-50">
         <div className="max-w-2xl mx-auto">
-          <h2 className="text-3xl font-extrabold text-brand-950">Share your experience</h2>
+          <h2 className="display text-[clamp(28px,3.6vw,44px)]">Share your experience</h2>
           <p className="mt-2 text-slate-600">Reviews are for customers whose visa we got approved. We check each one before it goes live.</p>
           {sent ? (
             <p className="mt-6 flex items-center gap-2 rounded-xl bg-white border border-green-200 p-4 text-green-800"><CheckCircle className="w-5 h-5" />{sent}</p>
@@ -140,7 +139,7 @@ export default function Testimonials() {
                 <div className="mt-1 flex gap-1" role="radiogroup" aria-label="Rating">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} type="button" role="radio" aria-checked={form.rating === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} onClick={() => setForm({ ...form, rating: n })}>
-                      <Star className={`w-7 h-7 ${n <= form.rating ? 'fill-gold-500 text-gold-500' : 'text-slate-300'}`} />
+                      <Star className={`w-7 h-7 ${n <= form.rating ? 'fill-amber-500 text-amber-500' : 'text-slate-300'}`} />
                     </button>
                   ))}
                 </div>
@@ -154,7 +153,7 @@ export default function Testimonials() {
                 I agree to Pravasa Transworld publishing my review with my first name and city.
               </label>
               {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-              <button type="submit" disabled={sending} className="w-full h-12 rounded-lg bg-brand-950 text-white font-bold hover:bg-brand-900 disabled:opacity-60 inline-flex items-center justify-center gap-2">
+              <button type="submit" disabled={sending} className="btn-key w-full">
                 {sending && <Loader2 className="w-4 h-4 animate-spin" />}Submit review
               </button>
             </form>

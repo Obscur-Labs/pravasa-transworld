@@ -107,7 +107,7 @@ export default function ParentApplicationPicker({ countryId, from, to, value, on
     return (
       <button key={c._id} type="button" onClick={() => select(c)} disabled={!c.eligibility.ok} aria-pressed={selected}
         className={`w-full text-left rounded-xl border-2 p-3 transition-colors ${
-          selected ? 'border-gold-500 bg-gold-50/50' : c.eligibility.ok ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-70 cursor-not-allowed'
+          selected ? 'border-brand-500 bg-brand-50/50' : c.eligibility.ok ? 'border-slate-200 hover:border-slate-300 bg-white' : 'border-slate-100 bg-slate-50 opacity-70 cursor-not-allowed'
         }`}>
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-mono text-xs font-semibold text-slate-900">{c.referenceId}</span>
@@ -152,7 +152,7 @@ export default function ParentApplicationPicker({ countryId, from, to, value, on
               onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && query.trim() && search()} aria-label="Find parent application" />
           </div>
           <button type="button" onClick={search} disabled={searching || !query.trim()}
-            className="px-4 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50">
+            className="px-4 rounded-lg bg-brand-600 hover:bg-brand-950 text-white text-sm font-semibold disabled:opacity-50">
             {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Find'}
           </button>
         </div>
@@ -161,9 +161,9 @@ export default function ParentApplicationPicker({ countryId, from, to, value, on
       </div>
 
       {value && (
-        <div className="rounded-xl border border-gold-200 bg-gold-50/40 p-4 space-y-3">
+        <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-4 space-y-3">
           <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-            <Link2 className="w-4 h-4 text-gold-600" />Linking to {value.ref}
+            <Link2 className="w-4 h-4 text-brand-600" />Linking to {value.ref}
           </p>
           {!value.own && !value.verified && (
             <div>

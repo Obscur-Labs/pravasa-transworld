@@ -119,7 +119,7 @@ export default function ServiceInquiryForm({ serviceKey }: { serviceKey: Service
           <button type="button" onClick={reset} className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">
             Send another request
           </button>
-          <Link href="/" className="rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-800">
+          <Link href="/" className="btn-key btn-key-sm">
             Explore visas
           </Link>
         </div>
@@ -302,7 +302,7 @@ export default function ServiceInquiryForm({ serviceKey }: { serviceKey: Service
       <button
         type="submit"
         disabled={submitting}
-        className="w-full flex items-center justify-center gap-2 rounded-2xl bg-brand-900 py-3.5 text-sm font-bold text-white shadow-lg shadow-brand-600/15 transition-colors hover:bg-brand-800 disabled:opacity-60"
+        className="btn-key w-full"
       >
         {submitting ? <><Loader2 className="w-4 h-4 animate-spin" />Sending...</> : <><Send className="w-4 h-4" />{service.submitLabel}</>}
       </button>

@@ -195,7 +195,7 @@ export default function KYCModal({ initialStatus, onComplete }: Props) {
 
         {/* Header */}
         <div className="relative overflow-hidden px-6 pt-7 pb-6 bg-gradient-to-br from-brand-950 via-brand-800 to-brand-700">
-          <div aria-hidden className="absolute -top-6 -right-6 w-32 h-32 rounded-full opacity-20 motion-safe:animate-pulse bg-[radial-gradient(circle,theme(colors.gold.300),transparent)]" />
+          <div aria-hidden className="absolute -top-6 -right-6 w-32 h-32 rounded-full opacity-20 motion-safe:animate-pulse bg-[radial-gradient(circle,theme(colors.brand.300),transparent)]" />
 
           <div className="relative z-10 flex items-center gap-3 mb-5">
             <div className="w-11 h-11 rounded-2xl flex items-center justify-center bg-white/15 border border-white/25">
@@ -232,7 +232,7 @@ export default function KYCModal({ initialStatus, onComplete }: Props) {
           </ol>
 
           <div className="relative z-10 mt-3 h-1 bg-white/20 rounded-full overflow-hidden">
-            <div className="h-full bg-gold-400 rounded-full transition-all duration-700"
+            <div className="h-full bg-brand-400 rounded-full transition-all duration-700"
               style={{ width: `${(totalDone / 3) * 100}%` }} />
           </div>
         </div>

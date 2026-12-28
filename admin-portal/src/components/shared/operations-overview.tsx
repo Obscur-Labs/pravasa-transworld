@@ -53,7 +53,7 @@ export function KpiTiles({ stats, loading }: { stats: OperationsStats | null; lo
   );
 }
 
-/** Revenue for the last 14 days (gold) against the 14 before (dashed). */
+/** Revenue for the last 14 days against the 14 before (dashed). */
 export function RevenueChart({ money }: { money: NonNullable<OperationsStats['money']> }) {
   const chart = money.trend.map((p, i) => ({ date: p.date, revenue: p.revenue, previous: money.previous[i]?.revenue ?? 0 }));
   const total = money.trend.reduce((s, p) => s + p.revenue, 0);
@@ -65,8 +65,8 @@ export function RevenueChart({ money }: { money: NonNullable<OperationsStats['mo
           <p className="text-xs text-muted-foreground">Last 14 days · {formatCurrency(total)} total</p>
         </div>
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-chart-6" />This period</span>
-          <span className="flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-primary" />Previous</span>
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-chart-1" />This period</span>
+          <span className="flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-chart-2" />Previous</span>
         </div>
       </div>
       <CardContent className="p-5">
@@ -75,17 +75,17 @@ export function RevenueChart({ money }: { money: NonNullable<OperationsStats['mo
             <AreaChart data={chart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--chart-6))" stopOpacity={0.22} />
-                  <stop offset="100%" stopColor="hsl(var(--chart-6))" stopOpacity={0} />
+                  <stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity={0.22} />
+                  <stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
               <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={(v) => `₹${formatNumber(Math.round(Number(v) / 1000))}k`} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} width={52} />
               <Tooltip labelFormatter={(v) => shortDate(String(v))} formatter={(v) => formatCurrency(Number(v))} contentStyle={tooltipStyle} />
-              <Area type="monotone" dataKey="revenue" name="This period" stroke="hsl(var(--chart-6))" strokeWidth={2.5} fill="url(#revenueFill)"
-                dot={{ r: 3, fill: 'hsl(var(--card))', stroke: 'hsl(var(--chart-6))', strokeWidth: 2 }} />
-              <Line type="monotone" dataKey="previous" name="Previous 14 days" stroke="hsl(var(--primary))" strokeDasharray="4 4" strokeWidth={1.5} dot={false} />
+              <Area type="monotone" dataKey="revenue" name="This period" stroke="hsl(var(--chart-1))" strokeWidth={2.5} fill="url(#revenueFill)"
+                dot={{ r: 3, fill: 'hsl(var(--card))', stroke: 'hsl(var(--chart-1))', strokeWidth: 2 }} />
+              <Line type="monotone" dataKey="previous" name="Previous 14 days" stroke="hsl(var(--chart-2))" strokeDasharray="4 4" strokeWidth={1.5} dot={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -94,7 +94,7 @@ export function RevenueChart({ money }: { money: NonNullable<OperationsStats['mo
   );
 }
 
-/** Horizontal bars, busiest country first in gold. */
+/** Horizontal bars, busiest country first in the accent. */
 export function CountryBars({ data }: { data: { country: string; count: number }[] }) {
   const max = Math.max(1, ...data.map((d) => d.count));
   const total = data.reduce((s, d) => s + d.count, 0);
@@ -110,7 +110,7 @@ export function CountryBars({ data }: { data: { country: string; count: number }
           <div key={d.country} className="grid grid-cols-[96px_1fr_36px] items-center gap-3 text-sm">
             <span className="truncate text-foreground">{d.country}</span>
             <span className="h-3 rounded-full bg-muted overflow-hidden">
-              <span className={cn('block h-full rounded-full', i === 0 ? 'bg-chart-6' : 'bg-primary')} style={{ width: `${(d.count / max) * 100}%` }} />
+              <span className={cn('block h-full rounded-full', i === 0 ? 'bg-primary' : 'bg-chart-2')} style={{ width: `${(d.count / max) * 100}%` }} />
             </span>
             <span className="text-right font-semibold tabular-nums">{formatNumber(d.count)}</span>
           </div>

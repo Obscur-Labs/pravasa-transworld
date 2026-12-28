@@ -1,0 +1,13 @@
+All photos here are CC0 or public domain (free to use, no credit needed). Most are from Wikimedia Commons; a few are from rawpixel and Flickr.
+- uae-1.jpg: https://commons.wikimedia.org/wiki/File:The_Dubai_Fountain_%26_Burj_Khalifa_Pixabay.jpg
+- france-1.jpg: https://commons.wikimedia.org/wiki/File:Pont_Royal_and_Mus%C3%A9e_d%27Orsay,_Paris_10_July_2020.jpg
+- japan-1.jpg: https://commons.wikimedia.org/wiki/File:Mount_Fuji_at_sunset,_March_2025.jpg
+- thailand-1.jpg: https://commons.wikimedia.org/wiki/File:Thailand_Koh_Samui_Island_Beach.jpg
+- vietnam-1.jpg: https://commons.wikimedia.org/wiki/File:Steadywhenwalking.jpg
+- singapore-1.jpg: https://commons.wikimedia.org/wiki/File:Marina-bay-sands-wikipedia.jpg
+- switzerland-1.jpg: https://commons.wikimedia.org/wiki/File:Matterhorn_suisse.jpg
+- uk-1.jpg: https://commons.wikimedia.org/wiki/File:Tower_Bridge_2025-03-15.jpg
+- usa-1.jpg: https://commons.wikimedia.org/wiki/File:New_York_by_Winkler.jpg
+- australia-1.jpg: https://commons.wikimedia.org/wiki/File:London_Bridge_Australia._(8654811556).jpg
+- site-1.jpg: https://commons.wikimedia.org/wiki/File:Kieran.jpg
+- site-2.jpg: https://commons.wikimedia.org/wiki/File:Bright_skies_seen_from_a_plane_(Unsplash).jpg

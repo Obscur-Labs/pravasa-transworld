@@ -70,7 +70,7 @@ export default function AdminLoginPage() {
             <Skeleton className="h-7 w-40 bg-brand-900" />
             <Skeleton className="h-4 w-64 bg-brand-900" />
           </div>
-          <div className="bg-brand-900 rounded-2xl p-6 border border-brand-800 space-y-4">
+          <div className="bg-brand-900 rounded-2xl p-6 border border-white/10 space-y-4">
             {Array.from({ length: 2 }).map((_, i) => (
               <div key={i} className="space-y-2">
                 <Skeleton className="h-3.5 w-20 bg-brand-800" />
@@ -84,7 +84,7 @@ export default function AdminLoginPage() {
     );
   }
 
-  const fieldClass = 'mt-1 bg-brand-950 border-brand-700 text-white placeholder:text-brand-300/70';
+  const fieldClass = 'mt-1 bg-brand-950 border-white/20 text-white placeholder:text-white/40';
 
   return (
     <div className="min-h-screen bg-brand-950 flex items-center justify-center p-4">
@@ -97,17 +97,17 @@ export default function AdminLoginPage() {
             className="h-11 w-auto mx-auto mb-6"
           />
           <h1 className="text-2xl font-bold text-white">Admin Login</h1>
-          <p className="text-brand-200 text-sm mt-1">Administration Console</p>
+          <p className="text-white/80 text-sm mt-1">Administration Console</p>
         </div>
 
         {challenge ? (
-          <form onSubmit={handleSubmit} className="bg-brand-900 rounded-2xl p-6 border border-brand-800 space-y-4">
-            <div className="flex items-center gap-2 text-brand-100">
-              <ShieldCheck className="w-5 h-5 text-gold-400" />
+          <form onSubmit={handleSubmit} className="bg-brand-900 rounded-2xl p-6 border border-white/10 space-y-4">
+            <div className="flex items-center gap-2 text-white/80">
+              <ShieldCheck className="w-5 h-5 text-brand-400" />
               <p className="text-sm">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
             </div>
             <div>
-              <Label htmlFor="code" className="text-brand-100">Code</Label>
+              <Label htmlFor="code" className="text-white/80">Code</Label>
               <Input id="code" inputMode="numeric" autoComplete="one-time-code" autoFocus spellCheck={false}
                 className={`${fieldClass} tracking-[0.3em] font-mono text-center text-lg`} value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 9))} required />
@@ -119,12 +119,12 @@ export default function AdminLoginPage() {
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify & sign in'}
             </Button>
             <button type="button" onClick={() => { setChallenge(''); setCode(''); setPassword(''); setError(''); }}
-              className="w-full text-center text-xs text-brand-300 hover:text-white">Use a different account</button>
+              className="w-full text-center text-xs text-white/60 hover:text-white">Use a different account</button>
           </form>
         ) : (
-        <form onSubmit={handleSubmit} className="bg-brand-900 rounded-2xl p-6 border border-brand-800 space-y-4">
+        <form onSubmit={handleSubmit} className="bg-brand-900 rounded-2xl p-6 border border-white/10 space-y-4">
           <div>
-            <Label htmlFor="username" className="text-brand-100 flex items-center gap-1.5">
+            <Label htmlFor="username" className="text-white/80 flex items-center gap-1.5">
               <UserRound className="w-3.5 h-3.5" /> Username
             </Label>
             <Input
@@ -141,7 +141,7 @@ export default function AdminLoginPage() {
           </div>
 
           <div>
-            <Label htmlFor="password" className="text-brand-100 flex items-center gap-1.5">
+            <Label htmlFor="password" className="text-white/80 flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5" /> Password
             </Label>
             <div className="relative">
@@ -158,7 +158,7 @@ export default function AdminLoginPage() {
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 mt-0.5 p-1.5 rounded-md text-brand-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                className="absolute right-2 top-1/2 -translate-y-1/2 mt-0.5 p-1.5 rounded-md text-white/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -175,7 +175,7 @@ export default function AdminLoginPage() {
         </form>
         )}
 
-        <p className="text-center text-xs text-brand-300 mt-4">
+        <p className="text-center text-xs text-white/60 mt-4">
           Forgot your password? Ask your super admin to reset it.
         </p>
       </div>

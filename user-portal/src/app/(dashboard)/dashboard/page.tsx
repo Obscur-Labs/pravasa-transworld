@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatDateTimeIST } from '@/lib/utils';
 import Link from 'next/link';
-import { FileText, Clock, CheckCircle, XCircle, Plus, ArrowRight, Check } from 'lucide-react';
+import { FileText, Clock, XCircle, Plus, ArrowRight, Check } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,7 +13,6 @@ import { PIPELINE_STAGES, STATUS_LABELS, stageIndexOf } from '@/types';
 import type { Application } from '@/types';
 
 interface LatestUpdate { title: string; message: string; at: string }
-
 
 const isDone = (s: Application['status']) => s === 'visa_approved' || s === 'visa_delivered';
 
@@ -45,7 +44,7 @@ function Tracker({ app, update }: { app: Application; update?: LatestUpdate }) {
           <h2 className="font-bold text-slate-900 text-lg">
             Tracking · {app.referenceId} · {app.country?.name} {app.visaType?.name}
           </h2>
-          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${rejected ? 'bg-red-50 text-red-600' : isDone(app.status) ? 'bg-green-50 text-green-700' : 'bg-gold-50 text-gold-700'}`}>
+          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${rejected ? 'bg-red-50 text-red-600' : isDone(app.status) ? 'bg-green-50 text-green-700' : 'bg-brand-50 text-brand-700'}`}>
             {STATUS_LABELS[app.status]}
           </span>
         </div>
@@ -60,7 +59,7 @@ function Tracker({ app, update }: { app: Application; update?: LatestUpdate }) {
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 ${
                   failed ? 'border-red-500 bg-red-500 text-white'
                     : done ? 'border-green-600 bg-green-600 text-white'
-                    : active ? 'border-gold-600 bg-gold-600 text-white'
+                    : active ? 'border-brand-600 bg-brand-600 text-white'
                     : 'border-slate-200 bg-white'}`}>
                   {failed ? <XCircle className="w-4 h-4" /> : done ? <Check className="w-4 h-4" /> : active ? <Clock className="w-4 h-4" /> : null}
                 </span>
@@ -119,24 +118,25 @@ export default function DashboardPage() {
     || recent.find((a) => !isDone(a.status) && a.status !== 'visa_rejected')
     || recent[0];
 
-  const statCards = [
-    { label: 'Active Applications', value: stats.active, icon: FileText, color: 'text-brand-600', bg: 'bg-brand-50' },
-    { label: 'Pending Review', value: stats.pending, icon: Clock, color: 'text-yellow-600', bg: 'bg-yellow-50' },
-    { label: 'Approved', value: stats.approved, icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-50' },
-    { label: 'Rejected', value: stats.rejected, icon: XCircle, color: 'text-red-600', bg: 'bg-red-50' },
+  const sums = [
+    { label: 'Active', value: stats.active }, { label: 'In review', value: stats.pending },
+    { label: 'Approved', value: stats.approved }, { label: 'Rejected', value: stats.rejected },
   ];
 
   return (
     <div className="page-container">
-      <div className="flex items-center justify-between gap-4 mb-8 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Namaste, {user?.name?.split(' ')[0]}</h1>
-          <p className="text-slate-500 text-sm mt-1">Here are your applications.</p>
-        </div>
-        <Button asChild>
-          <Link href="/apply"><Plus className="w-4 h-4 mr-2" />New Application</Link>
-        </Button>
-      </div>
+      <section className="mb-8 rounded-[26px] bg-brand-950 bg-cover bg-center p-6 text-white sm:p-10" style={{ backgroundImage: "linear-gradient(90deg, rgb(11 11 13 / .92), rgb(11 11 13 / .45)), url('/photos/site-1.jpg')" }}>
+        <h1 className="display text-[clamp(34px,5vw,60px)]">Namaste, {user?.name?.split(' ')[0]}</h1>
+        <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
+          {sums.map((s) => (
+            <div key={s.label} className="flex flex-col-reverse">
+              <dt className="text-white/75">{s.label}</dt>
+              <dd className="text-3xl font-extrabold tabular-nums">{loading ? '...' : s.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <Button asChild className="mt-7"><Link href="/apply"><Plus className="w-4 h-4" aria-hidden />Start a new visa</Link></Button>
+      </section>
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
@@ -159,18 +159,18 @@ export default function DashboardPage() {
               const pct = isDone(app.status) || app.status === 'visa_rejected' ? 100 : Math.round(((idx + 1) / PIPELINE_STAGES.length) * 100);
               const selected = tracked?._id === app._id;
               return (
-                <Card key={app._id} className={selected ? 'ring-2 ring-brand-400' : ''}>
+                <Card key={app._id} className={selected ? 'border-brand-950 ring-1 ring-brand-950' : ''}>
                   <CardContent className="p-5">
                     <p className="text-xs text-slate-400">{app.referenceId}</p>
-                    <p className="font-bold text-slate-900 flex items-center gap-2 mt-0.5">
+                    <p className="text-lg font-bold flex items-center gap-2 mt-0.5">
                       <img src={`https://flagcdn.com/w40/${app.country?.flag}.png`} alt="" className="w-6 h-4 object-cover rounded-sm" />
                       <span className="truncate">{app.country?.name} · {app.visaType?.name}</span>
                     </p>
                     <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div className={`h-full rounded-full ${app.status === 'visa_rejected' ? 'bg-red-500' : isDone(app.status) ? 'bg-green-600' : 'bg-gold-600'}`} style={{ width: `${pct}%` }} />
+                      <div className={`h-full rounded-full ${app.status === 'visa_rejected' ? 'bg-red-500' : isDone(app.status) ? 'bg-green-600' : 'bg-brand-600'}`} style={{ width: `${pct}%` }} />
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2">
-                      <span className={`text-sm font-semibold ${app.status === 'visa_rejected' ? 'text-red-600' : isDone(app.status) ? 'text-green-700' : 'text-gold-700'}`}>
+                      <span className={`text-sm font-semibold ${app.status === 'visa_rejected' ? 'text-red-600' : isDone(app.status) ? 'text-green-700' : 'text-brand-700'}`}>
                         {STATUS_LABELS[app.status]}
                       </span>
                       {isDone(app.status) ? (
@@ -185,30 +185,13 @@ export default function DashboardPage() {
             })}
           </div>
           {tracked && <Tracker app={tracked} update={updates[tracked._id]} />}
-          <div className="text-right -mt-4 mb-8">
+          <div className="text-right -mt-4">
             <Link href="/applications" className="text-sm text-brand-600 hover:underline inline-flex items-center gap-1">
               All applications <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </>
       )}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((s) => {
-          const Icon = s.icon;
-          return (
-            <Card key={s.label}>
-              <CardContent className="p-5">
-                <div className={`w-10 h-10 rounded-xl ${s.bg} flex items-center justify-center mb-3`}>
-                  <Icon className={`w-5 h-5 ${s.color}`} />
-                </div>
-                {loading ? <Skeleton className="h-8 w-10" /> : <p className="text-2xl font-bold text-slate-900">{s.value}</p>}
-                <p className="text-xs text-slate-500 mt-0.5">{s.label}</p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
     </div>
   );
 }

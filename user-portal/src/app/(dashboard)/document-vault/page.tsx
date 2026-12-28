@@ -55,7 +55,7 @@ function OpenDocBtn({ id, className }: { id: string; className?: string }) {
 const SaveBtn = ({ onClick, disabled, loading, label = 'Save to Vault' }: { onClick: () => void; disabled: boolean; loading: boolean; label?: string }) => (
   <button onClick={onClick} disabled={disabled || loading}
     className="w-full max-w-sm py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
-    style={!disabled && !loading ? { background: 'linear-gradient(135deg,#0F4157,#207497)', color: '#fff', boxShadow: '0 4px 15px rgba(15,65,87,.35)' } : { background: '#f1f5f9', color: '#94a3b8' }}>
+    style={!disabled && !loading ? { background: 'linear-gradient(135deg,#0B0B0D,#2446FF)', color: '#fff', boxShadow: '0 4px 15px rgba(15,65,87,.35)' } : { background: '#f1f5f9', color: '#94a3b8' }}>
     {loading ? <><Loader2 className="w-4 h-4 animate-spin" />Uploading…</> : label}
   </button>
 );
@@ -198,7 +198,7 @@ function PanUploader({ existing, onDone }: { existing: VaultDoc | null; onDone: 
       {/* PAN card */}
       <div onClick={() => !existing && ref.current?.click()}
         className="relative overflow-hidden group"
-        style={{ width: '100%', maxWidth: 420, height: 265, borderRadius: 16, cursor: existing ? 'default' : 'pointer', boxShadow: '0 20px 45px rgba(0,0,0,.22), 0 4px 12px rgba(0,0,0,.15)', background: 'linear-gradient(135deg,#061E27 0%,#0B2E3D 45%,#165874 100%)' }}>
+        style={{ width: '100%', maxWidth: 420, height: 265, borderRadius: 16, cursor: existing ? 'default' : 'pointer', boxShadow: '0 20px 45px rgba(0,0,0,.22), 0 4px 12px rgba(0,0,0,.15)', background: 'linear-gradient(135deg,#0B0B0D 0%,#17171A 45%,#1A34CC 100%)' }}>
         {/* diagonal shimmer */}
         <div className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500"
           style={{ background: 'linear-gradient(135deg,transparent 30%,rgba(255,255,255,.8) 50%,transparent 70%)', backgroundSize: '200% 200%', animation: 'shimmer 2s infinite' }} />
@@ -375,7 +375,7 @@ function PolaroidUploader({ existing, onDone }: { existing: VaultDoc | null; onD
 
 /* ─────────────────────────── A4 Sheet (statements, degree, other) ───────── */
 const A4_THEME = {
-  bank_statement: { grad: 'from-sky-600 to-brand-700',   emoji: '🏦', accent: '#3095C0', title: 'BANK STATEMENT' },
+  bank_statement: { grad: 'from-sky-600 to-brand-700',   emoji: '🏦', accent: '#2446FF', title: 'BANK STATEMENT' },
   degree:         { grad: 'from-amber-600 to-yellow-700', emoji: '🎓', accent: '#d97706', title: 'CERTIFICATE'    },
   other:          { grad: 'from-slate-500 to-slate-700', emoji: '📄', accent: '#64748b', title: 'DOCUMENT'        },
 } as Record<string, { grad: string; emoji: string; accent: string; title: string }>;
@@ -511,7 +511,7 @@ function OtherDocUploader({ onRefresh }: { onRefresh: () => void }) {
           onChange={e => setLabel(e.target.value)}
           placeholder="e.g. Offer Letter, NOC, Bank Statement Mar 2024…"
           className="w-full px-3.5 py-2.5 text-sm border-2 rounded-xl outline-none transition-all placeholder:text-slate-300"
-          style={{ borderColor: label.trim() ? '#3095C0' : '#e2e8f0', boxShadow: label.trim() ? '0 0 0 3px rgba(48,149,192,.1)' : 'none' }}
+          style={{ borderColor: label.trim() ? '#2446FF' : '#e2e8f0', boxShadow: label.trim() ? '0 0 0 3px rgba(48,149,192,.1)' : 'none' }}
         />
         {!label.trim() && file && (
           <p className="text-[10px] text-red-500 mt-1 flex items-center gap-1">⚠ Please enter a document name before saving.</p>
@@ -595,7 +595,7 @@ function MiniModel({ type, status }: { type: DocType; status: 'done' | 'partial'
       );
     case 'pan':
       return (
-        <div style={{ width: 88, height: 56, borderRadius: 10, overflow: 'hidden', background: 'linear-gradient(135deg,#061E27,#0B2E3D)', boxShadow: '4px 6px 16px rgba(0,0,0,.3)', transform: 'rotateY(-12deg) rotateX(6deg)', position: 'relative' }}>
+        <div style={{ width: 88, height: 56, borderRadius: 10, overflow: 'hidden', background: 'linear-gradient(135deg,#0B0B0D,#1A34CC)', boxShadow: '4px 6px 16px rgba(0,0,0,.3)', transform: 'rotateY(-12deg) rotateX(6deg)', position: 'relative' }}>
           <div className="absolute top-1.5 left-2 text-yellow-400/40 text-[7px] font-mono">INCOME TAX</div>
           <div className="absolute top-1.5 right-2 w-5 h-3 rounded-sm bg-yellow-400/25 border border-yellow-400/35" />
           <Done />
@@ -931,7 +931,7 @@ export default function DocumentVaultPage() {
           <p className="text-slate-400 text-xs mb-7 flex items-center flex-wrap gap-2">
             {active === 'other' ? 'Add as many documents as you need. Each gets its own name.' : CFG[active].sublabel}
             {CFG[active].ocr && <span className="inline-flex items-center gap-1 bg-brand-50 text-brand-600 text-[10px] px-1.5 py-0.5 rounded-full font-semibold"><Scan className="w-2.5 h-2.5" />OCR auto-extract</span>}
-            {active === 'other' && <span className="inline-flex items-center gap-1 bg-gold-50 text-gold-600 text-[10px] px-1.5 py-0.5 rounded-full font-semibold">Unlimited uploads</span>}
+            {active === 'other' && <span className="inline-flex items-center gap-1 bg-brand-50 text-brand-600 text-[10px] px-1.5 py-0.5 rounded-full font-semibold">Unlimited uploads</span>}
           </p>
           {renderUploader(active)}
         </div>

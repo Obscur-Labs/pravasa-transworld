@@ -4,98 +4,92 @@
 
 @layer base {
   :root {
-    --background: 198 24% 98%;
-    --foreground: 198 70% 12%;
+    --background: 240 11% 97%;
+    --foreground: 240 8% 5%;
     --card: 0 0% 100%;
-    --card-foreground: 198 70% 12%;
+    --card-foreground: 240 8% 5%;
     --popover: 0 0% 100%;
-    --popover-foreground: 198 70% 12%;
-    --overlay: 198 70% 8%;
-    --primary: 198 65% 36%;
+    --popover-foreground: 240 8% 5%;
+    --overlay: 240 8% 5%;
+    --primary: 231 100% 57%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 198 24% 96%;
-    --secondary-foreground: 198 70% 12%;
-    --muted: 198 24% 96%;
-    --muted-foreground: 198 18% 35%;
-    --accent: 35 49% 95%;
-    --accent-foreground: 35 49% 30%;
-    --destructive: 0 72% 51%;
+    --secondary: 240 11% 96%;
+    --secondary-foreground: 240 8% 5%;
+    --muted: 240 11% 96%;
+    --muted-foreground: 229 6% 38%;
+    --accent: 229 100% 97%;
+    --accent-foreground: 229 77% 45%;
+    --destructive: 4 76% 40%;
     --destructive-foreground: 0 0% 100%;
-    --success: 152 60% 36%;
+    --success: 145 73% 26%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 45%;
+    --warning: 32 95% 38%;
     --warning-foreground: 0 0% 100%;
-    --info: 199 89% 48%;
+    --info: 231 100% 57%;
     --info-foreground: 0 0% 100%;
-    --border: 198 22% 90%;
-    --input: 198 22% 90%;
-    --ring: 198 65% 36%;
-    --radius: 0.75rem;
+    --border: 240 11% 91%;
+    --input: 240 9% 84%;
+    --ring: 231 100% 57%;
+    --radius: 14px;
 
-    /* Navy sidebar from the redesign, the same in both themes apart from depth. */
-    --sidebar: 198 69% 14%;
-    --sidebar-foreground: 198 25% 95%;
-    --sidebar-muted: 198 22% 74%;
-    --sidebar-label: 35 55% 62%;
-    --sidebar-accent: 198 48% 21%;
-    --sidebar-border: 198 45% 20%;
-    --sidebar-active: 35 49% 42%;
-
-    /* Raw brand values, straight off the logo. */
-    --brand-navy: #0B2E3D;
-    --brand-gold: #9F7437;
+    /* Black sidebar, the same in both themes. */
+    --sidebar: 240 8% 5%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-muted: 240 9% 84%;
+    --sidebar-label: 240 6% 68%;
+    --sidebar-accent: 240 6% 13%;
+    --sidebar-border: 240 7% 18%;
+    --sidebar-active: 231 100% 57%;
 
     /* Categorical palette for charts (distinct from semantic tokens above). */
-    --chart-1: 198 65% 36%;
-    --chart-2: 199 89% 48%;
-    --chart-3: 152 60% 36%;
+    --chart-1: 231 100% 57%;
+    --chart-2: 240 6% 40%;
+    --chart-3: 145 63% 36%;
     --chart-4: 38 92% 45%;
     --chart-5: 340 75% 55%;
-    --chart-6: 35 49% 42%;
   }
 
   .dark {
-    --background: 198 45% 6%;
-    --foreground: 198 20% 96%;
-    --card: 198 40% 9%;
-    --card-foreground: 198 20% 96%;
-    --popover: 198 40% 9%;
-    --popover-foreground: 198 20% 96%;
-    --overlay: 198 60% 3%;
-    --primary: 198 55% 60%;
-    --primary-foreground: 198 70% 10%;
-    --secondary: 198 32% 14%;
-    --secondary-foreground: 198 20% 96%;
-    --muted: 198 32% 14%;
-    --muted-foreground: 198 15% 65%;
-    --accent: 35 45% 20%;
-    --accent-foreground: 35 60% 80%;
+    --background: 240 8% 5%;
+    --foreground: 240 11% 96%;
+    --card: 240 6% 9%;
+    --card-foreground: 240 11% 96%;
+    --popover: 240 6% 10%;
+    --popover-foreground: 240 11% 96%;
+    --overlay: 240 10% 2%;
+    --primary: 230 100% 70%;
+    --primary-foreground: 240 20% 6%;
+    --secondary: 240 5% 15%;
+    --secondary-foreground: 240 11% 96%;
+    --muted: 240 5% 15%;
+    --muted-foreground: 240 6% 68%;
+    --accent: 231 40% 18%;
+    --accent-foreground: 229 100% 86%;
     --destructive: 0 63% 55%;
     --destructive-foreground: 0 0% 100%;
     --success: 152 55% 45%;
-    --success-foreground: 198 70% 10%;
+    --success-foreground: 240 20% 6%;
     --warning: 38 92% 55%;
-    --warning-foreground: 198 70% 10%;
-    --info: 199 89% 58%;
-    --info-foreground: 198 70% 10%;
-    --border: 198 28% 18%;
-    --input: 198 28% 18%;
-    --ring: 198 55% 60%;
+    --warning-foreground: 240 20% 6%;
+    --info: 230 100% 70%;
+    --info-foreground: 240 20% 6%;
+    --border: 240 5% 19%;
+    --input: 240 5% 24%;
+    --ring: 230 100% 70%;
 
-    --sidebar: 198 55% 8%;
-    --sidebar-foreground: 198 20% 94%;
-    --sidebar-muted: 198 15% 68%;
-    --sidebar-label: 35 55% 62%;
-    --sidebar-accent: 198 38% 15%;
-    --sidebar-border: 198 32% 15%;
-    --sidebar-active: 35 55% 50%;
+    --sidebar: 240 10% 3%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-muted: 240 9% 80%;
+    --sidebar-label: 240 6% 65%;
+    --sidebar-accent: 240 5% 13%;
+    --sidebar-border: 240 5% 15%;
+    --sidebar-active: 231 100% 57%;
 
-    --chart-1: 198 55% 60%;
-    --chart-2: 199 89% 58%;
+    --chart-1: 230 100% 70%;
+    --chart-2: 240 6% 62%;
     --chart-3: 152 55% 45%;
     --chart-4: 38 92% 55%;
     --chart-5: 340 82% 65%;
-    --chart-6: 35 60% 62%;
   }
 }
 

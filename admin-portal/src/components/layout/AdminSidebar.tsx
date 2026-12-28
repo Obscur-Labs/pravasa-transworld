@@ -22,10 +22,10 @@ function NavLink({ href, label, icon: Icon, badge, active, onNavigate }: NavItem
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-3 rounded-lg border-l-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active',
+        'flex items-center gap-3 min-h-[40px] rounded-[10px] px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active',
         active
-          ? 'border-sidebar-active bg-sidebar-accent font-semibold text-sidebar-foreground'
-          : 'border-transparent font-medium text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground'
+          ? 'bg-sidebar-active font-semibold text-white'
+          : 'font-medium text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground'
       )}
     >
       <Icon className="h-4 w-4 flex-shrink-0" />
@@ -33,7 +33,7 @@ function NavLink({ href, label, icon: Icon, badge, active, onNavigate }: NavItem
       {count > 0 && (
         <span
           aria-label={`${count} waiting`}
-          className="ml-auto min-w-[1.25rem] rounded-full bg-sidebar-active px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none text-sidebar-foreground tabular-nums"
+          className={cn('ml-auto min-w-[1.25rem] rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none tabular-nums', active ? 'bg-white text-brand-600' : 'bg-sidebar-active text-white')}
         >
           {count > 99 ? '99+' : count}
         </span>
@@ -98,11 +98,8 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <>
-      {/* The wordmark is navy, so it sits on a white plate like the mockup in both themes. */}
       <Link href="/dashboard" onClick={onNavigate} aria-label="Pravasa Transworld admin home" className="shrink-0 block p-4">
-        <span className="block rounded-xl bg-white px-4 py-3">
-          <img src="/logo.png" alt="Pravasa Transworld" className="h-9 w-auto mx-auto" />
-        </span>
+        <img src="/logo-light.png" alt="Pravasa Transworld" className="h-11 w-auto ml-3" />
       </Link>
 
       <nav className="flex-1 px-4 pb-4 overflow-y-auto">
@@ -113,7 +110,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           if (!items.length && !showConfig) return null;
           return (
             <div key={section.label} className="mb-4">
-              <p className="px-3 mb-1 text-[11px] font-bold uppercase tracking-widest text-sidebar-label">{section.label}</p>
+              <p className="px-3 mb-1 text-[11px] font-bold uppercase tracking-[.09em] text-sidebar-label">{section.label}</p>
               <div className="space-y-1">
                 {items.map((item) => (
                   <NavLink key={item.href} {...item} active={isActivePath(pathname, item.href)} onNavigate={onNavigate} />
@@ -131,7 +128,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       {admin && (
         <Link href="/profile" onClick={onNavigate} className="shrink-0 flex items-center gap-3 border-t border-sidebar-border px-5 py-4 hover:bg-sidebar-accent">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-xs font-bold text-sidebar-foreground">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-brand-950">
             {admin.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
           </span>
           <span className="min-w-0 leading-tight">

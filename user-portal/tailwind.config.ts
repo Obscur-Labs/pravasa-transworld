@@ -5,37 +5,35 @@ const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      fontFamily: { sans: ['var(--font)', 'Arial', 'sans-serif'] },
       colors: {
-        // ── Brand palette, sampled straight from the Pravasa Transworld logo ──
-        // brand-900 (#0B2E3D) is the exact navy of the wordmark; gold-600 (#9F7437)
-        // is the exact gold of the plane, pin and "TRANSWORLD" rule. The rest of each
-        // ramp is the same hue held steady with the lightness stepped, so any shade
-        // pairs cleanly with the artwork.
+        // Black, white and blue. brand-600 is for what you can press; 900 and 950 are the ink.
         brand: {
-          50:  '#EFF7FB',
-          100: '#DEEFF7',
-          200: '#BFE0EE',
-          300: '#94C9E0',
-          400: '#61AFD1',
-          500: '#3095C0',
-          600: '#207497',
-          700: '#165874',
-          800: '#0F4157',
-          900: '#0B2E3D',
-          950: '#061E27',
+          50:  '#EEF1FF',
+          100: '#DFE5FF',
+          200: '#C2CCFF',
+          300: '#9AABFF',
+          400: '#6D84FF',
+          500: '#4A64FF',
+          600: '#2446FF',
+          700: '#1A34CC',
+          800: '#2A2B33',
+          900: '#17171A',
+          950: '#0B0B0D',
         },
-        gold: {
-          50:  '#FCF8F3',
-          100: '#F8EFE3',
-          200: '#EEDCC4',
-          300: '#DFC29A',
-          400: '#CCA266',
-          500: '#BE8A41',
-          600: '#9F7437',
-          700: '#825E2B',
-          800: '#674B22',
-          900: '#503A1B',
-          950: '#322410',
+        // Neutral greys that match the ink, used wherever a page says slate.
+        slate: {
+          50:  '#F5F5F7',
+          100: '#EDEDF1',
+          200: '#E5E5EA',
+          300: '#BCBCC6',
+          400: '#777984',
+          500: '#5B5D66',
+          600: '#4A4C54',
+          700: '#36373D',
+          800: '#232429',
+          900: '#0B0B0D',
+          950: '#0B0B0D',
         },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
@@ -72,6 +70,9 @@ const config: Config = {
         },
       },
       borderRadius: {
+        '3xl': '26px',
+        '2xl': '20px',
+        xl: '14px',
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',

@@ -23,11 +23,10 @@ export default function B2BAgentsPage() {
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <Navbar />
-      <section className="bg-gradient-to-br from-brand-950 to-brand-800 text-white">
+      <section className="page-hero text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-10 items-center">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-3">For travel agents</p>
-            <h1 className="text-4xl sm:text-5xl font-extrabold leading-tight">Grow with Pravasa B2B</h1>
+            <h1 className="display text-[clamp(40px,6vw,72px)]">Grow with Pravasa B2B</h1>
             <p className="mt-4 text-white/80 text-lg max-w-xl">
               Special B2B prices, a credit limit, monthly commission and your own agent dashboard.
             </p>
@@ -39,7 +38,7 @@ export default function B2BAgentsPage() {
         <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {PERKS.map(({ icon: Icon, title, text }) => (
             <div key={title} className="rounded-2xl border border-slate-200 bg-white p-6">
-              <Icon className="w-6 h-6 text-gold-600 mb-3" aria-hidden />
+              <Icon className="w-6 h-6 text-brand-950 mb-3" aria-hidden />
               <h2 className="text-lg font-bold text-brand-950 mb-1">{title}</h2>
               <p className="text-sm text-slate-500 leading-relaxed">{text}</p>
             </div>
