@@ -9,7 +9,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://pravasatransworld.
 export const metadata: Metadata = {
   title: 'About Us: Your Visa Partner from Surat',
   description:
-    'Pravasa Transworld Pvt Ltd, Surat, Gujarat, helps Indian travellers get e-visas, Schengen visas and arrival cards online, with careful document checks and WhatsApp updates.',
+    'Pravasa Transworld, a product of Airvac Service LLP, Surat, Gujarat, helps Indian travellers get e-visas, Schengen visas and arrival cards online, with careful document checks and WhatsApp updates.',
   alternates: { canonical: `${BASE_URL}/about` },
   openGraph: {
     title: 'About Pravasa Transworld',
@@ -35,7 +35,7 @@ export default function AboutPage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
           <h1 className="display text-[clamp(40px,6vw,72px)] max-w-3xl">Your visa partner from Surat, Gujarat</h1>
           <p className="mt-5 text-lg text-white/80 max-w-2xl leading-relaxed">
-            Pravasa Transworld Pvt Ltd helps Indian travellers get e-visas, Schengen visas and arrival cards online, with
+            Pravasa Transworld, a product of Airvac Service LLP, helps Indian travellers get e-visas, Schengen visas and arrival cards online, with
             careful document checks and updates on WhatsApp.
           </p>
         </div>

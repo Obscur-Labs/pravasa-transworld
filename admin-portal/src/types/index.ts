@@ -509,13 +509,14 @@ export interface CourierRequest {
   receivedAt: string | null;
 }
 
-export type PaymentStatus = 'pending' | 'awaiting_verification' | 'completed' | 'failed' | 'refunded';
+export type PaymentStatus = 'pending' | 'awaiting_verification' | 'completed' | 'failed' | 'refunded' | 'cancelled';
 
 export interface Payment {
   _id: string;
+  /** Minus means money returned to the customer. */
   amount: number;
   // 'online' only appears on records from the retired card gateway.
-  method: 'upi' | 'bank_transfer' | 'cash' | 'manual_override' | 'online';
+  method: 'upi' | 'bank_transfer' | 'cash' | 'manual_override' | 'online' | 'credit' | 'card' | 'cheque';
   status: PaymentStatus;
   transactionId: string;
   utr?: string;
@@ -533,6 +534,29 @@ export interface Payment {
   paidAt: string | null;
   adminNote: string;
   createdAt: string;
+}
+
+export interface Money {
+  price: number;
+  discount: number;
+  promo: number;
+  total: number;
+  paid: number;
+  returned: number;
+  due: number;
+  extra: number;
+}
+
+export interface PaymentBookData {
+  month: string;
+  received: number;
+  returned: number;
+  left: number;
+  rows: (Payment & { application: { _id: string; referenceId: string } | null; user: { name: string } | null })[];
+  due: {
+    _id: string; referenceId: string; status: ApplicationStatus; createdAt: string; paid: number; due: number;
+    user: { name: string } | null; visaType: { name: string } | null; country: { name: string } | null;
+  }[];
 }
 
 /** A submitted UPI or bank payment in the verification queue, with its application and customer. */
@@ -582,6 +606,8 @@ export interface Application {
   submissionDate?: string;
   expectedDate?: string;
   paymentAmount: number;
+  discountNote?: string;
+  moneyVersion?: number;
   courier?: CourierRequest;
   travellers?: Traveller[];
   parentLink?: ParentLink | null;

@@ -19,6 +19,9 @@ interface PaymentSession {
   referenceId: string;
   amount: number;
   originalAmount: number;
+  /** Everything still to pay, and the smallest part allowed. */
+  left: number;
+  minimum: number;
   discountApplied: number;
   methods: Method[];
   upi: { upiId: string; payeeName: string; link: string } | null;
@@ -107,6 +110,9 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
   const [proofPreview, setProofPreview] = useState('');
   const [ticked, setTicked] = useState<Record<number, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [part, setPart] = useState<string | null>(null);
+  const [partError, setPartError] = useState('');
+  const [changing, setChanging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -117,7 +123,9 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
     setReference('');
     setProof(null);
     setTicked({});
-    startPayment(applicationId, promoCode)
+    setPart(null);
+    setPartError('');
+    startPayment(applicationId, { promoCode })
       .then((r) => {
         const s: PaymentSession = r.data.data;
         setSession(s);
@@ -142,6 +150,20 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
   const cleanRef = reference.replace(/\s+/g, '');
   const allTicked = !!session && session.terms.every((_, i) => ticked[i]);
   const canSubmit = rule.re.test(cleanRef) && allTicked && !submitting;
+
+  // The server works out the new amount, so the QR code always matches it.
+  const changeAmount = async (amount?: number) => {
+    setChanging(true);
+    setPartError('');
+    try {
+      setSession((await startPayment(applicationId, { promoCode, amount })).data.data);
+      setPart(null);
+    } catch (err: any) {
+      setPartError(err.response?.data?.message || 'Please try again.');
+    } finally {
+      setChanging(false);
+    }
+  };
 
   const switchMethod = (next: Method) => {
     if (next === method) return;
@@ -227,6 +249,23 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
                     <p className="text-xs text-slate-400 line-through">{formatCurrency(session.originalAmount)}</p>
                   )}
                   <p className="text-3xl font-bold text-brand-900 tabular-nums">{formatCurrency(session.amount)}</p>
+                  {session.amount < session.left && <p className="mt-1 text-sm text-slate-500">{formatCurrency(session.left - session.amount)} stays to pay later</p>}
+                  {part === null ? (session.left > session.minimum && (
+                    <button type="button" disabled={changing} className="mt-1 min-h-[44px] text-sm font-semibold text-brand-600 underline underline-offset-4"
+                      onClick={() => (session.amount < session.left ? changeAmount() : setPart(''))}>
+                      {session.amount < session.left ? `Pay all ${formatCurrency(session.left)}` : 'Pay a part now'}
+                    </button>
+                  )) : (
+                    <form className="mt-3 text-left" onSubmit={(e) => { e.preventDefault(); changeAmount(Number(part)); }}>
+                      <label htmlFor="pay-part" className="text-sm font-semibold">How much now? From {formatCurrency(session.minimum)}</label>
+                      <div className="mt-1.5 flex gap-2">
+                        <input id="pay-part" autoFocus inputMode="numeric" maxLength={8} value={part} onChange={(e) => setPart(e.target.value.replace(/\D/g, ''))}
+                          className="h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-base tabular-nums focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200" />
+                        <Button type="submit" disabled={!part || changing}>{changing ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Use it'}</Button>
+                      </div>
+                      {partError && <p role="alert" className="mt-1.5 text-sm text-red-600">{partError}</p>}
+                    </form>
+                  )}
                 </div>
 
                 {showTabs && (
@@ -307,7 +346,7 @@ export default function PaymentDialog({ applicationId, open, onOpenChange, promo
                   </>
                 ) : null}
 
-                <Button className="mt-5 w-full" size="lg" onClick={() => setStep('confirm')}>
+                <Button className="mt-5 w-full" size="lg" disabled={part !== null || changing} onClick={() => setStep('confirm')}>
                   I&apos;ve completed the payment <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
                 <p className="mt-2 text-center text-[11px] text-slate-400">Pay the exact amount shown. Do not close this window until you submit.</p>

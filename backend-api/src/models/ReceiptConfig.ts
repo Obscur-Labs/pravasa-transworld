@@ -29,7 +29,7 @@ export interface IReceiptConfig extends Document {
 
 const ReceiptConfigSchema = new Schema<IReceiptConfig>(
   {
-    companyName: { type: String, default: 'Pravasa Transworld' },
+    companyName: { type: String, default: 'Airvac Service LLP' },
     addressLine1: { type: String, default: '' },
     addressLine2: { type: String, default: '' },
     phone: { type: String, default: '' },

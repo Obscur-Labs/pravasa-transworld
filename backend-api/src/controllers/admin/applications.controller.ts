@@ -20,7 +20,7 @@ import { generateReceiptPDF } from '../../services/pdf.service';
 import { buildReceiptData } from '../../utils/receiptData';
 import { computeVisaPricing, computeSubtotal, computeGst, pricingTierOf } from '../../utils/pricing';
 import { logActivity } from '../../utils/activityLog';
-import { AWAITING_PAYMENT_STAGES, isUnpaid } from '../../services/payment.service';
+import { isUnpaid, moneyOf, rupees } from '../../services/payment.service';
 import { sendSuccess, sendError } from '../../utils/response';
 import { istDay } from '../../utils/ist';
 import { markChildrenBroken, parentAdults } from '../../utils/parentLink';
@@ -37,9 +37,8 @@ interface Problem { error: string; warnings?: string[] }
 async function moveWarnings(application: IApplication, target: string): Promise<string[]> {
   if (target === application.status || !SENT_STAGES.includes(target)) return [];
   const warnings: string[] = [];
-  if (await isUnpaid(application)) {
-    warnings.push(`₹${application.paymentAmount.toLocaleString('en-IN')} is not paid yet.`);
-  }
+  const { due } = await moneyOf(application);
+  if (due > 0) warnings.push(`${rupees(due)} is not paid yet.`);
   const beforeEmbassy = [...REVIEW_STAGES, 'form_approval'].includes(application.status);
   if (beforeEmbassy && !application.filledForm?.approvedAt) warnings.push('The customer has not said yes to the filled form yet.');
   return warnings;
@@ -165,7 +164,7 @@ export const assignApplications = async (req: AdminRequest, res: Response): Prom
 
 export const getApplication = async (req: AdminRequest, res: Response): Promise<void> => {
   const application = await Application.findById(req.params.id)
-    .select('+pricingTier')
+    .select('+pricingTier +discountNote')
     .populate('user', 'name email phone corporateType accountType')
     .populate('visaType')
     .populate('country');
@@ -199,8 +198,8 @@ export const getApplication = async (req: AdminRequest, res: Response): Promise<
     : '';
   const form = application.filledForm;
   const filledFormUrl = form ? deliveryUrl(form.url, form.publicId) : '';
-  const unpaid = await isUnpaid(application);
-  sendSuccess(res, { application, documents, visaFile, payments, embassyMails, linkedParent, linkedChildren, vfsLetterUrl, filledFormUrl, unpaid });
+  const money = await moneyOf(application);
+  sendSuccess(res, { application, documents, visaFile, payments, embassyMails, linkedParent, linkedChildren, vfsLetterUrl, filledFormUrl, money, unpaid: money.due > 0 });
 };
 
 const istStart = (day: string) => new Date(`${day}T00:00:00+05:30`);
@@ -718,68 +717,6 @@ export const uploadVisaFile = async (req: AdminRequest, res: Response): Promise<
   sendSuccess(res, { url: deliveryUrl(visaFile.url, visaFile.publicId) }, 'Visa uploaded and delivered');
 };
 
-export const manualPaymentOverride = async (req: AdminRequest, res: Response): Promise<void> => {
-  const { adminNote } = req.body;
-
-  const application = await Application.findById(req.params.id).populate('user', 'name email');
-  if (!application) { sendError(res, 'Application not found', 404); return; }
-  if (!(await isUnpaid(application))) {
-    sendError(res, 'Application is not awaiting payment'); return;
-  }
-  if (await Payment.exists({ application: application._id, status: 'awaiting_verification' })) {
-    sendError(res, 'A customer payment for this application is waiting for verification. Approve or reject it first.', 409); return;
-  }
-
-  const transactionId = `CASH-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
-
-  await Payment.create({
-    application: application._id,
-    user: application.user,
-    amount: application.paymentAmount,
-    method: 'cash',
-    status: 'completed',
-    transactionId,
-    markedByAdmin: true,
-    adminNote: adminNote || 'Marked as paid by admin (cash)',
-    paidAt: new Date(),
-  });
-
-  if (AWAITING_PAYMENT_STAGES.includes(application.status)) application.status = 'payment_completed';
-  await application.save();
-
-  const user = application.user as unknown as { name: string; email: string };
-  const notif = await Notification.create({
-    user: application.user,
-    title: 'Payment Confirmed',
-    message: `Your cash payment for application ${application.referenceId} has been confirmed by our team.`,
-    type: 'status_update',
-    application: application._id,
-  });
-
-  try {
-    const { getIO } = await import('../../utils/socket');
-    getIO().to(`user_${(application.user as any)._id}`).emit('notification', notif);
-  } catch (err) {
-    console.error('Socket emission failed', err);
-  }
-
-  try {
-    await sendStatusUpdateEmail(user.email, user.name, 'Payment Confirmed (Cash)', application.referenceId);
-  } catch (err) { console.error(err); }
-
-  sendSuccess(res, application, 'Payment marked as paid (cash override)');
-};
-
-export const getAdminPayments = async (_req: AdminRequest, res: Response): Promise<void> => {
-  const payments = await Payment.find({ status: 'completed' })
-    .populate({ path: 'application', populate: [{ path: 'visaType', select: 'name' }, { path: 'country', select: 'name flag' }] })
-    .populate('user', 'name email')
-    .sort({ createdAt: -1 })
-    .limit(200);
-  // Hide payments whose application has been trashed (its application reference no longer resolves).
-  sendSuccess(res, payments.filter((p) => p.application));
-};
-
 // Move an application to Trash. Snapshots the encrypted document (via lean, so it
 // is NOT decrypted) and removes it from the collection; related documents/payments
 // stay in place so a restore re-links them, and are purged on permanent delete.
@@ -853,7 +790,9 @@ export const getUserApplications = async (req: AdminRequest, res: Response): Pro
 };
 
 export const downloadApplicationReceipt = async (req: AdminRequest, res: Response): Promise<void> => {
-  const payment = await Payment.findOne({ application: req.params.id, status: 'completed' })
+  // ?payment= picks one entry; without it, the latest.
+  const payment = await Payment.findOne({ application: req.params.id, status: 'completed', ...(isId(req.query.payment) ? { _id: req.query.payment } : {}) })
+    .sort({ paidAt: -1 })
     .populate({ path: 'application', populate: [{ path: 'visaType', select: 'name visaCategory' }, { path: 'country', select: 'name flag' }] })
     .populate('user', 'name email accountType gstNumber')
     .populate('promoCode', 'code');
@@ -862,17 +801,8 @@ export const downloadApplicationReceipt = async (req: AdminRequest, res: Respons
 
   const app = payment.application as any;
 
-  const countryCode = (app.country?.flag || 'XX').toUpperCase();
-  const yearShort = new Date(payment.paidAt || Date.now()).getFullYear().toString().slice(-2);
-  const appLastNum = (app.referenceId || '').split('-').pop() || '0000';
-
-  const allPayments = await Payment.find({ application: app._id, status: 'completed' }).sort({ paidAt: 1 });
-  const seqIdx = allPayments.findIndex((p) => String(p._id) === String(payment._id));
-  const seqNo = String((seqIdx >= 0 ? seqIdx : 0) + 1).padStart(3, '0');
-  const receiptNumber = `${countryCode}-${appLastNum}-${yearShort}-${seqNo}`;
-
   try {
-    const receiptData = await buildReceiptData(payment, receiptNumber);
+    const receiptData = await buildReceiptData(payment);
     const pdfBuffer = await generateReceiptPDF(receiptData);
 
     res.setHeader('Content-Type', 'application/pdf');

@@ -171,8 +171,8 @@ export const reviewDocument = (id: string, data: object) => api.put(`/admin/appl
 export const approveAllDocuments = (id: string) => api.put(`/admin/applications/${id}/approve-documents`);
 export const downloadApplicationDocumentsZip = (id: string) =>
   api.get(`/admin/applications/${id}/documents/zip`, { responseType: 'blob' });
-export const downloadApplicationReceipt = (id: string) =>
-  api.get(`/admin/applications/${id}/receipt`, { responseType: 'blob' });
+export const downloadApplicationReceipt = (id: string, payment: string) =>
+  api.get(`/admin/applications/${id}/receipt`, { params: { payment }, responseType: 'blob' });
 export const sendFilledForm = (id: string, formData: FormData) =>
   api.post(`/admin/applications/${id}/filled-form`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
@@ -181,8 +181,10 @@ export const uploadVisaFile = (id: string, formData: FormData) =>
   api.post(`/admin/applications/${id}/visa-file`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
-export const manualPaymentOverride = (id: string, adminNote?: string) =>
-  api.put(`/admin/applications/${id}/manual-payment`, { adminNote });
+export const recordMoney = (id: string, data: { kind: 'in' | 'back'; amount: number; method: string; reference: string; note: string; version: number }) =>
+  api.post(`/admin/applications/${id}/money`, data);
+export const setDiscount = (id: string, data: { discount: number; note: string; version: number }) =>
+  api.put(`/admin/applications/${id}/discount`, data);
 export const requestCourier = (id: string, data: { requested: boolean; instructions?: string; address?: string }) =>
   api.put(`/admin/applications/${id}/courier`, data);
 export const markCourierReceived = (id: string) =>
@@ -205,7 +207,8 @@ export const generateAiContent = (data: { purpose: string; context: Record<strin
   api.post('/admin/ai/generate', data);
 
 // Payments
-export const getAdminPayments = () => api.get('/admin/payments');
+export const getPaymentBook = (month: string) => api.get('/admin/payments', { params: { month } });
+export const cancelPayment = (id: string, reason: string) => api.put(`/admin/payments/${id}/cancel`, { reason });
 export const getPendingPayments = (tab = 'pending') => api.get('/admin/payments/pending', { params: { tab } });
 export const approvePayment = (id: string, note?: string, received?: { receivedAmount?: number; bankCreditDate?: string }) =>
   api.put(`/admin/payments/${id}/approve`, { note, ...received });

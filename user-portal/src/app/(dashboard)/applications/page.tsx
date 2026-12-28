@@ -174,7 +174,7 @@ export default function ApplicationsPage() {
                   <span className="text-xs font-mono text-slate-500">{app.referenceId}</span>
                 </div>
                 <div className="flex sm:items-center">
-                  <span className="text-sm font-semibold text-slate-900">{formatCurrency(app.paymentAmount)}</span>
+                  <span className="text-sm font-semibold text-slate-900">{formatCurrency(app.paymentAmount - (app.discount || 0))}</span>
                 </div>
                 <div className="flex sm:items-center">
                   <span className="text-sm text-slate-500">{formatDate(app.createdAt)}</span>

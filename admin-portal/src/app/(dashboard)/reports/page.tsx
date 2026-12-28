@@ -128,12 +128,13 @@ function RevenueView({ data }: { data: any }) {
   const k = data.kpis;
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         <StatTile label={`Revenue (${formatNumber(k.payments)} payments)`} value={money(k.revenue)} icon={IndianRupee} tone="text-success bg-success/10" />
         <StatTile label="Service fees (taxable)" value={money(k.taxable)} icon={Receipt} tone="text-primary bg-primary/10" />
         <StatTile label="GST collected" value={money(k.gst)} icon={Receipt} tone="text-warning bg-warning/10" />
         <StatTile label="Visa + VFS fees (pass-through)" value={money(k.passThrough)} icon={IndianRupee} tone="text-info bg-info/10" />
-        <StatTile label="Promo discounts" value={money(k.discounts)} icon={IndianRupee} tone="text-destructive bg-destructive/10" />
+        <StatTile label="Returned to customers (already taken off)" value={money(k.returned || 0)} icon={IndianRupee} tone="text-destructive bg-destructive/10" />
+        <StatTile label="Discounts" value={money(k.discounts)} icon={IndianRupee} tone="text-destructive bg-destructive/10" />
       </div>
       <Card>
         <div className="p-5 border-b border-border"><h2 className="font-semibold text-sm">Revenue by day</h2></div>

@@ -28,7 +28,7 @@ const BRAND_KEYS = ['logoUrl', 'brandPrimary', 'brandAccent', 'brandFont', 'webs
 const tracked = ({ hoursSchedule: _h, businessHours: _b, ...rest }: FormState) => rest;
 
 const FIELDS: { key: Exclude<keyof FormState, 'hoursSchedule' | (typeof BRAND_KEYS)[number]>; label: string; placeholder: string; span?: 1 | 2 }[] = [
-  { key: 'companyName', label: 'Company Name', placeholder: 'e.g. Pravasa Transworld Pvt. Ltd.', span: 2 },
+  { key: 'companyName', label: 'Company Name', placeholder: 'Airvac Service LLP', span: 2 },
   { key: 'addressLine1', label: 'Address Line 1', placeholder: 'Building, street', span: 2 },
   { key: 'addressLine2', label: 'Address Line 2', placeholder: 'City, state, PIN', span: 2 },
   { key: 'phone', label: 'Phone', placeholder: '+91 84695 24000' },

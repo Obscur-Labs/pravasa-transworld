@@ -66,12 +66,7 @@ export const flagPaymentMismatch = async (req: AdminRequest, res: Response): Pro
 
 export const approveUpiPayment = async (req: AdminRequest, res: Response): Promise<void> => {
   const received = req.body?.receivedAmount === undefined || req.body?.receivedAmount === '' ? null : Number(req.body.receivedAmount);
-  if (received !== null && (!Number.isFinite(received) || received < 0)) { sendError(res, 'Enter a valid received amount'); return; }
-  const due = await Payment.findById(req.params.id).select('amount');
-  // Short payments are not approved; they go to Mismatch or are rejected with the balance due.
-  if (received !== null && due && received < due.amount) {
-    sendError(res, `Only ${received} of ${due.amount} was received. Move it to Mismatch or reject it.`); return;
-  }
+  if (received !== null && !(received > 0 && Number.isFinite(received))) { sendError(res, 'Enter the amount that reached the bank'); return; }
   const payment = await approvePayment(req.params.id, req.admin!, String(req.body?.note ?? '').trim(), {
     amount: received, bankCreditDate: String(req.body?.bankCreditDate ?? '').slice(0, 10),
   });

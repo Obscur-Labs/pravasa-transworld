@@ -297,14 +297,14 @@ export async function sendApplicationUpdateEmail(opts: {
 }
 
 /** A team member's reply to a website inquiry, optionally with a button (e.g. continue an application). */
-export async function sendInquiryReplyEmail(opts: { email: string; name: string; body: string; link?: string; linkLabel?: string }): Promise<void> {
+export async function sendInquiryReplyEmail(opts: { email: string; name: string; body: string; link?: string; linkLabel?: string; subject?: string; title?: string }): Promise<void> {
   const paragraphs = escapeHtml(opts.body).split(/\n{2,}/).map((p) => `<p style="color: #475569; font-size: 15px; margin: 0 0 16px; white-space: pre-line;">${p}</p>`).join('');
   await sendMail(
     opts.email,
-    'Your enquiry with Pravasa Transworld',
+    opts.subject || 'Your enquiry with Pravasa Transworld',
     `
       <div style="${baseStyle}">
-        ${header('Reply to your enquiry')}
+        ${header(opts.title || 'Reply to your enquiry')}
         <div style="padding: 40px 32px;">
           <p style="color: #061E27; font-size: 16px; margin: 0 0 16px;">Hi ${escapeHtml(opts.name)},</p>
           ${paragraphs}
@@ -393,11 +393,11 @@ export async function sendPaymentReviewEmail(
   name: string,
   referenceId: string,
   applicationId: string,
-  outcome: { verified: true; amount: number } | { verified: false; reason: string }
+  outcome: { verified: true; amount: number; left: number } | { verified: false; reason: string }
 ): Promise<void> {
   const title = outcome.verified ? 'Payment Verified' : 'Payment Could Not Be Verified';
   const body = outcome.verified
-    ? `We have verified your payment of <strong>&#8377;${outcome.amount.toLocaleString('en-IN')}</strong>. Visa processing for your application has now started.`
+    ? `we received your payment of <strong>&#8377;${outcome.amount.toLocaleString('en-IN')}</strong>. ${outcome.left > 0 ? `<strong>&#8377;${outcome.left.toLocaleString('en-IN')}</strong> is left to pay.` : 'Everything is paid. Thank you.'}`
     : `We could not match your payment to our bank records: <strong>${escapeHtml(outcome.reason)}</strong>. No processing has started. Please check the details and submit the payment again from your application page, or reply to our support team.`;
   console.log(`[PAYMENT_REVIEW] ${title} → ${email} | ref: ${referenceId}`);
   await sendMail(

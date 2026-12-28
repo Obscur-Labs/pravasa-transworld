@@ -82,8 +82,8 @@ export const addDocumentFromVault = (id: string, data: { vaultDocId: string; req
 // Live passport OCR (no persistence) used to pre-fill the editable review form.
 export const scanPassport = (formData: FormData) =>
   api.post('/user/ocr/passport', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-export const startPayment = (id: string, promoCode?: string) =>
-  api.post(`/user/applications/${id}/payment/start`, promoCode ? { promoCode } : {});
+export const startPayment = (id: string, data: { promoCode?: string; amount?: number }) =>
+  api.post(`/user/applications/${id}/payment/start`, data);
 // Multipart so an optional screenshot can ride along with the reference.
 export const submitPayment = (
   id: string,

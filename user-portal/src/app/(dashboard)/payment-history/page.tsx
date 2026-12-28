@@ -27,7 +27,7 @@ interface Payment {
 const methodLabel = (m: string) => {
   if (m === 'cash') return 'Cash';
   if (m === 'manual_override') return 'Admin Override';
-  return 'Online';
+  return ({ upi: 'UPI', bank_transfer: 'Bank transfer', card: 'Card', cheque: 'Cheque', credit: 'Agent credit' } as Record<string, string>)[m] || 'Online';
 };
 
 export default function PaymentHistoryPage() {
@@ -145,7 +145,7 @@ export default function PaymentHistoryPage() {
                   </Badge>
                 </div>
                 <p className="text-sm text-slate-500">{formatDate(p.paidAt || p.createdAt)}</p>
-                <p className="text-sm font-bold text-slate-900">{formatCurrency(p.amount)}</p>
+                <p className="text-sm font-bold text-slate-900">{p.amount < 0 ? `Returned ${formatCurrency(-p.amount)}` : formatCurrency(p.amount)}</p>
                 <button
                   onClick={() => handleDownloadReceipt(p._id, p.application?.referenceId)}
                   disabled={downloading === p._id}

@@ -22,7 +22,7 @@ export interface NavItem {
 export const topNavItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
   { href: '/applications', label: 'Applications', icon: FileText, module: 'applications' },
-  { href: '/payments', label: 'Payment Verification', icon: BadgeCheck, module: 'payments', badge: 'payments' },
+  { href: '/payments', label: 'Payments', icon: BadgeCheck, module: 'payments', badge: 'payments' },
   { href: '/processing', label: 'Processing Board', icon: Kanban, module: 'applications' },
   { href: '/countries', label: 'Countries & Visas', icon: Globe2, module: 'countries' },
 ];

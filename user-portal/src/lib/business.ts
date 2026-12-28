@@ -15,13 +15,16 @@ export interface BusinessInfo {
 // Rendered on first paint (and on the server) so the page is never blank or wrong
 // while the live values load. Mirrors the backend defaults.
 export const DEFAULT_BUSINESS: BusinessInfo = {
-  companyName: 'Pravasa Transworld Pvt Ltd',
+  companyName: 'Airvac Service LLP',
   address: 'Office 228, Royal Square, VIP Cir to Utran Rd, Utran, Surat, Gujarat - 394105',
   phones: ['+91 84695 24000', '+91 84693 24000'],
   email: 'support.pravasatransworld@gmail.com',
   website: 'www.pravasatransworld.com',
   businessHours: 'Mon–Sat 10 AM – 7 PM IST',
 };
+
+/** Pravasa Transworld is a product; the company in the settings owns it. */
+export const productOf = (companyName: string) => (/pravasa/i.test(companyName) ? companyName : `Pravasa Transworld, a product of ${companyName}`);
 
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 export const whatsappHref = (phone: string, text?: string) =>

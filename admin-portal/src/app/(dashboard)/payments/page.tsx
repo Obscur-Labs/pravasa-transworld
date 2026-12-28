@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/use-toast';
 import { PaymentReviewActions } from '@/components/shared/payment-review-actions';
+import { PaymentBook } from '@/components/applications/payment-book';
 import { getPendingPayments } from '@/lib/api';
 import { useSocket } from '@/components/providers/SocketProvider';
 import { PaymentProofLink } from '@/components/shared/payment-proof-link';
@@ -17,11 +18,13 @@ import { PAYMENT_METHOD_LABELS, deadlineLabel, formatCurrency, formatDateTimeIST
 import type { PaymentQueueTab, PendingPayment } from '@/types';
 
 const TABS: { key: PaymentQueueTab; label: string }[] = [
-  { key: 'pending', label: 'Pending' },
+  { key: 'pending', label: 'To verify' },
   { key: 'mismatch', label: 'Mismatch' },
   { key: 'approved_today', label: 'Approved today' },
   { key: 'rejected', label: 'Rejected (30 days)' },
 ];
+
+const BOOKS = [{ key: 'due', label: 'Left to collect' }, { key: 'month', label: 'All payments' }] as const;
 
 const HOUR = 60 * 60 * 1000;
 
@@ -36,6 +39,7 @@ export default function PaymentVerificationPage() {
   const [methods, setMethods] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<PaymentQueueTab>('pending');
+  const [book, setBook] = useState<'due' | 'month' | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [, setTick] = useState(0);
   const { paymentsVersion } = useSocket();
@@ -76,8 +80,8 @@ export default function PaymentVerificationPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto">
       <PageHeader
-        title="Payment Verification"
-        description={`UPI and bank payments customers have submitted. Match each reference (UTR) and amount against the bank statement${upiId ? ` (UPI ${upiId})` : ''}, then verify or reject. Customers were promised a decision within ${hours} hours.`}
+        title="Payments"
+        description={`Match each payment customers sent with the bank statement${upiId ? ` (UPI ${upiId})` : ''} within ${hours} hours. See what is left to collect, and every payment by month.`}
         action={
           <div className="flex gap-2">
             <Button variant="outline" asChild>
@@ -106,15 +110,21 @@ export default function PaymentVerificationPage() {
 
       <div className="flex gap-1 mb-3 overflow-x-auto" role="tablist">
         {TABS.map((t) => (
-          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-            className={`px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${tab === t.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>
+          <button key={t.key} type="button" role="tab" aria-selected={!book && tab === t.key} onClick={() => { setBook(null); setTab(t.key); }}
+            className={`px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${!book && tab === t.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>
             {t.label}
-            <span className={`ml-1.5 text-xs tabular-nums ${tab === t.key ? 'opacity-80' : ''}`}>{counts[t.key] ?? 0}</span>
+            <span className={`ml-1.5 text-xs tabular-nums ${!book && tab === t.key ? 'opacity-80' : ''}`}>{counts[t.key] ?? 0}</span>
+          </button>
+        ))}
+        {BOOKS.map((t) => (
+          <button key={t.key} type="button" role="tab" aria-selected={book === t.key} onClick={() => setBook(t.key)}
+            className={`px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${book === t.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>
+            {t.label}
           </button>
         ))}
       </div>
 
-      <Card>
+      {book ? <PaymentBook view={book} version={paymentsVersion} /> : <Card>
         {loading ? (
           <div className="divide-y divide-border">
             {Array.from({ length: 3 }).map((_, i) => <div key={i} className="p-4"><Skeleton className="h-14 w-full" /></div>)}
@@ -184,7 +194,7 @@ export default function PaymentVerificationPage() {
             })}
           </ul>
         )}
-      </Card>
+      </Card>}
     </div>
   );
 }

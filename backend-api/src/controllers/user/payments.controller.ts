@@ -6,8 +6,8 @@ import PromoCode from '../../models/PromoCode';
 import { generateReceiptPDF } from '../../services/pdf.service';
 import { deleteFromCloudinary, uploadToCloudinary } from '../../services/cloudinary.service';
 import {
-  METHOD_LABELS, availableMethods, buildUpiLink, isUnpaid, isValidReference,
-  loadPaymentConfig, normalizeReference, notifyAdmins, notifyUser, renderPaymentTerms, type PaymentMethodChoice,
+  METHOD_LABELS, availableMethods, buildUpiLink, isValidReference, moneyOf,
+  loadPaymentConfig, normalizeReference, notifyAdmins, notifyUser, renderPaymentTerms, rupees, type PaymentMethodChoice,
 } from '../../services/payment.service';
 import { alertAdminsOfPayment } from '../../services/paymentAlerts.service';
 import { buildReceiptData } from '../../utils/receiptData';
@@ -37,17 +37,7 @@ export const downloadReceipt = async (req: AuthRequest, res: Response): Promise<
   const app = payment.application as any;
 
   try {
-    const countryCode = (app.country?.flag || 'XX').toUpperCase();
-    // From the payment date, so the number matches the GST register.
-    const yearShort = new Date(payment.paidAt || Date.now()).getFullYear().toString().slice(-2);
-    const appLastNum = (app.referenceId || '').split('-').pop() || '0000';
-
-    const allPayments = await Payment.find({ application: app._id, status: 'completed' }).sort({ paidAt: 1 });
-    const seqIdx = allPayments.findIndex((p) => String(p._id) === String(payment._id));
-    const seqNo = String((seqIdx >= 0 ? seqIdx : 0) + 1).padStart(3, '0');
-    const receiptNumber = `${countryCode}-${appLastNum}-${yearShort}-${seqNo}`;
-
-    const receiptData = await buildReceiptData(payment, receiptNumber);
+    const receiptData = await buildReceiptData(payment);
     const pdfBuffer = await generateReceiptPDF(receiptData);
 
     res.setHeader('Content-Type', 'application/pdf');
@@ -59,6 +49,9 @@ export const downloadReceipt = async (req: AuthRequest, res: Response): Promise<
   }
 };
 
+/** The smallest part a customer can pay, unless less is left. */
+const MIN_PART = 500;
+
 /**
  * Step 1: works out the amount (with any promo), keeps one open payment record for it, and
  * returns everything the customer needs to pay by any enabled method (UPI details and QR
@@ -68,10 +61,8 @@ export const downloadReceipt = async (req: AuthRequest, res: Response): Promise<
 export const startPayment = async (req: AuthRequest, res: Response): Promise<void> => {
   const application = await Application.findOne({ _id: req.params.id, user: req.user!._id });
   if (!application) { sendError(res, 'Application not found', 404); return; }
-  if (!(await isUnpaid(application))) {
-    sendError(res, 'Payment is not required at this stage'); return;
-  }
-  if (!application.paymentAmount || application.paymentAmount <= 0) { sendError(res, 'Invalid payment amount'); return; }
+  const money = await moneyOf(application);
+  if (!(money.due > 0)) { sendError(res, 'Nothing is left to pay'); return; }
   if (await Payment.exists({ application: application._id, status: 'awaiting_verification' })) {
     sendError(res, 'Your payment has already been submitted and is being verified.', 409); return;
   }
@@ -82,12 +73,13 @@ export const startPayment = async (req: AuthRequest, res: Response): Promise<voi
     sendError(res, 'Online payment is not available right now. Please contact our team to complete your payment.', 503); return;
   }
 
-  let amount = application.paymentAmount;
+  let left = money.due;
   let promoId: unknown;
   let discountApplied = 0;
 
   const promoCode = req.body?.promoCode;
-  if (promoCode && req.user!.promoApplicable !== false) {
+  // One promo code per application, on the whole price.
+  if (promoCode && !money.promo && req.user!.promoApplicable !== false) {
     const now = new Date();
     const promo = await PromoCode.findOne({
       code: String(promoCode).toUpperCase(),
@@ -97,14 +89,22 @@ export const startPayment = async (req: AuthRequest, res: Response): Promise<voi
     });
     if (promo && (promo.usageLimit === undefined || promo.usageCount < promo.usageLimit)) {
       discountApplied = promo.discountType === 'percentage'
-        ? Math.round((amount * promo.discountValue) / 100)
-        : Math.min(promo.discountValue, amount);
-      amount = Math.max(0, amount - discountApplied);
+        ? Math.round((money.total * promo.discountValue) / 100)
+        : promo.discountValue;
+      discountApplied = Math.min(discountApplied, left);
+      left = Math.round((left - discountApplied) * 100) / 100;
       promoId = promo._id;
     }
   }
-  if (amount < 1) {
+  if (left < 1) {
     sendError(res, 'This promo code covers the full amount. Please contact our team to complete your application.'); return;
+  }
+
+  // The customer may pay a part now and the rest later.
+  const minimum = Math.min(MIN_PART, left);
+  const amount = req.body?.amount === undefined ? left : Number(req.body.amount);
+  if (!(amount >= minimum && amount <= left) || (amount !== left && !Number.isInteger(amount))) {
+    sendError(res, `Enter an amount from ${rupees(minimum)} to ${rupees(left)}`); return;
   }
 
   const payment = await Payment.findOneAndUpdate(
@@ -123,7 +123,9 @@ export const startPayment = async (req: AuthRequest, res: Response): Promise<voi
     paymentId: payment._id,
     referenceId: application.referenceId,
     amount,
-    originalAmount: application.paymentAmount,
+    originalAmount: money.due,
+    left,
+    minimum,
     discountApplied,
     methods,
     upi: methods.includes('upi') ? {

@@ -225,6 +225,12 @@ export interface IApplication extends Document {
   additionalDocs: IAdditionalDocs | null;
   dispatch: IDispatch | null;
   filledForm: IFilledForm | null;
+  /** Discount from staff on the whole price; promo discounts live on the payments. */
+  discount: number;
+  discountNote: string;
+  discountAt: Date | null;
+  /** Goes up with every change to the money, so two people cannot save over each other. */
+  moneyVersion: number;
   /** Staff chose to send the file before it was paid, so the payment stays open. */
   startedUnpaid: boolean;
   /** Team member handling it. */
@@ -400,6 +406,11 @@ const ApplicationSchema = new Schema<IApplication>(
     additionalDocs: { type: AdditionalDocsSchema, default: null },
     dispatch: { type: DispatchSchema, default: null },
     filledForm: { type: FilledFormSchema, default: null },
+    discount: { type: Number, default: 0, min: 0 },
+    // Staff only, so customer responses never carry it.
+    discountNote: { type: String, default: '', select: false },
+    discountAt: { type: Date, default: null },
+    moneyVersion: { type: Number, default: 0 },
     startedUnpaid: { type: Boolean, default: false },
     assignedTo: { type: Schema.Types.ObjectId, ref: 'Admin', default: null, index: true },
     referenceId: { type: String, unique: true },
