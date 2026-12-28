@@ -25,18 +25,18 @@ export default function StartOverDialog({ open, onOpenChange, fromDraft, hasUplo
             <Dialog.Close
               aria-label="Keep editing"
               disabled={saving}
-              className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+              className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
             >
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
-          <Dialog.Description className="mt-1.5 text-sm text-slate-600">
+          <Dialog.Description className="mt-1.5 text-slate-600">
             {fromDraft
               ? 'Save your changes to this draft in My Applications, or discard them. The saved draft stays either way.'
               : 'Save this application to My Applications to finish it later, or discard it.'}
           </Dialog.Description>
           {hasUploadedFiles && (
-            <p className="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+            <p className="mt-3 rounded-xl bg-amber-50 px-3.5 py-3 text-[15px] text-amber-800">
               Your answers and documents picked from your vault are saved. Files uploaded from your device will need to be added again.
             </p>
           )}
@@ -46,7 +46,7 @@ export default function StartOverDialog({ open, onOpenChange, fromDraft, hasUplo
               type="button"
               onClick={onSave}
               disabled={saving}
-              className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-950 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2"
+              className="btn-key w-full"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <BookmarkPlus className="h-4 w-4" />}
               {fromDraft ? 'Save changes & start over' : 'Save to My Applications'}
@@ -55,14 +55,14 @@ export default function StartOverDialog({ open, onOpenChange, fromDraft, hasUplo
               type="button"
               onClick={onDiscard}
               disabled={saving}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+              className="btn-key btn-key-line w-full"
             >
               <RotateCcw className="h-4 w-4" />
               {fromDraft ? 'Discard changes & start over' : 'Discard & start over'}
             </button>
             <Dialog.Close
               disabled={saving}
-              className="rounded-xl py-2 text-sm font-medium text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+              className="min-h-[44px] font-semibold underline-offset-4 hover:underline"
             >
               Cancel, keep editing
             </Dialog.Close>

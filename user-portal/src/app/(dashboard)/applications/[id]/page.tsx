@@ -146,14 +146,15 @@ export default function ApplicationDetailPage() {
     getVaultDocuments().then((r) => setVaultDocs(r.data.data || [])).catch(() => {});
   }, [id]);
 
-  // The apply flow lands here with ?pay=1 (and any promo code) to open the payment straight away.
+  // The apply flow lands here with ?pay=1 to open the payment straight away. A promo code entered
+  // there is kept on this device, so it still counts when the customer pays later.
   useEffect(() => {
+    setPayPromo(localStorage.getItem(`promo:${id}`) || undefined);
     const params = new URLSearchParams(window.location.search);
     if (params.get('pay') !== '1') return;
-    setPayPromo(params.get('promo') || undefined);
     setPayOpen(true);
     window.history.replaceState(null, '', window.location.pathname);
-  }, []);
+  }, [id]);
 
   const handleDownloadReceipt = async () => {
     if (!receiptPaymentId) return;
@@ -1170,7 +1171,7 @@ export default function ApplicationDetailPage() {
         open={payOpen}
         onOpenChange={setPayOpen}
         promoCode={payPromo}
-        onSubmitted={fetchData}
+        onSubmitted={() => { localStorage.removeItem(`promo:${id}`); fetchData(); }}
       />
     </div>
   );
