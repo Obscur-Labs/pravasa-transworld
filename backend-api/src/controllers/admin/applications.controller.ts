@@ -1,7 +1,8 @@
 import { Response } from 'express';
+import { randomUUID } from 'crypto';
 import archiver from 'archiver';
 import { AdminRequest, hasAccess } from '../../middleware/adminAuth.middleware';
-import Application, { APPLICATION_STATUSES, ApplicationStatus, EMPTY_COURIER, STATUS_LABELS, customerStatus } from '../../models/Application';
+import Application, { APPLICATION_STATUSES, ApplicationStatus, EMPTY_COURIER, IApplication, STATUS_LABELS, customerStatus } from '../../models/Application';
 import Admin from '../../models/Admin';
 import Country from '../../models/Country';
 import VisaType from '../../models/VisaType';
@@ -12,30 +13,36 @@ import VisaFile from '../../models/VisaFile';
 import User from '../../models/User';
 import Payment from '../../models/Payment';
 import Trash from '../../models/Trash';
-import { deliveryUrl, fetchAsset, uploadToCloudinary } from '../../services/cloudinary.service';
+import { deleteFromCloudinary, deliveryUrl, fetchAsset, uploadToCloudinary } from '../../services/cloudinary.service';
 import { customerAppUrl, sendDocumentStatusEmail, sendStatusUpdateEmail, sendTemplateEmail, sendVisaDeliveredEmail } from '../../services/email.service';
 import { activeTemplate, render } from '../../utils/messageTemplates';
 import { generateReceiptPDF } from '../../services/pdf.service';
 import { buildReceiptData } from '../../utils/receiptData';
 import { computeVisaPricing, computeSubtotal, computeGst, pricingTierOf } from '../../utils/pricing';
 import { logActivity } from '../../utils/activityLog';
-import { POST_PAYMENT_STAGES, PRE_PAYMENT_STAGES, hasCompletedPayment } from '../../services/payment.service';
+import { AWAITING_PAYMENT_STAGES, isUnpaid } from '../../services/payment.service';
 import { sendSuccess, sendError } from '../../utils/response';
 import { istDay } from '../../utils/ist';
 import { markChildrenBroken, parentAdults } from '../../utils/parentLink';
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Work starts only after payment is verified: moving an application out of the pre-payment
-// stages into processing needs a completed payment. Applications already past payment
-// (including older ones from before this rule) are not held back.
-// Documents review now comes after payment too. An older unpaid application already in
-// documents review may still move between the two review stages.
-const DOC_STAGES = ['documents_under_review', 'documents_approved'];
-async function startsWorkUnpaid(application: { _id: unknown; status: string }, target: string): Promise<boolean> {
-  if (!PRE_PAYMENT_STAGES.includes(application.status) || !POST_PAYMENT_STAGES.includes(target)) return false;
-  if (DOC_STAGES.includes(application.status) && DOC_STAGES.includes(target)) return false;
-  return !(await hasCompletedPayment(application._id));
+// Documents are checked in these stages; approving the last one moves the application on.
+const REVIEW_STAGES = ['submitted', 'payment_pending', 'payment_completed', 'documents_under_review', 'documents_approved'];
+const SENT_STAGES = ['visa_processing', 'embassy_review', 'visa_approved', 'visa_delivered'];
+
+interface Problem { error: string; warnings?: string[] }
+
+/** What staff should know before an application moves on. They may still go ahead. */
+async function moveWarnings(application: IApplication, target: string): Promise<string[]> {
+  if (target === application.status || !SENT_STAGES.includes(target)) return [];
+  const warnings: string[] = [];
+  if (await isUnpaid(application)) {
+    warnings.push(`₹${application.paymentAmount.toLocaleString('en-IN')} is not paid yet.`);
+  }
+  const beforeEmbassy = [...REVIEW_STAGES, 'form_approval'].includes(application.status);
+  if (beforeEmbassy && !application.filledForm?.approvedAt) warnings.push('The customer has not said yes to the filled form yet.');
+  return warnings;
 }
 
 // `limit=0` returns every match; `search` covers the application number and the applicant's name or email.
@@ -190,13 +197,16 @@ export const getApplication = async (req: AdminRequest, res: Response): Promise<
   const vfsLetterUrl = application.vfsAppointment?.letterUrl
     ? deliveryUrl(application.vfsAppointment.letterUrl, application.vfsAppointment.letterPublicId)
     : '';
-  sendSuccess(res, { application, documents, visaFile, payments, embassyMails, linkedParent, linkedChildren, vfsLetterUrl });
+  const form = application.filledForm;
+  const filledFormUrl = form ? deliveryUrl(form.url, form.publicId) : '';
+  const unpaid = await isUnpaid(application);
+  sendSuccess(res, { application, documents, visaFile, payments, embassyMails, linkedParent, linkedChildren, vfsLetterUrl, filledFormUrl, unpaid });
 };
 
 const istStart = (day: string) => new Date(`${day}T00:00:00+05:30`);
 
-// Stages where the team is working on an application (paid, not yet decided).
-const IN_PROGRESS = ['payment_completed', 'documents_under_review', 'documents_approved', 'visa_processing', 'embassy_review'];
+// Stages where the team is working on an application (not yet decided).
+const IN_PROGRESS = ['payment_completed', 'documents_under_review', 'documents_approved', 'form_approval', 'visa_processing', 'embassy_review'];
 const STUCK_AFTER_DAYS = 3;
 
 /**
@@ -243,7 +253,7 @@ async function operationsStats(req: AdminRequest) {
     Payment.find({ status: 'awaiting_verification' }).sort({ verifyBy: 1 }).limit(5)
       .populate({ path: 'application', select: 'referenceId visaType', populate: { path: 'visaType', select: 'name' } })
       .populate('user', 'name').lean(),
-    Application.find({ status: { $in: ['documents_under_review', 'payment_completed', 'embassy_review'] }, updatedAt: { $lt: new Date(now.getTime() - STUCK_AFTER_DAYS * 86400000) } })
+    Application.find({ status: { $in: ['documents_under_review', 'documents_approved', 'form_approval', 'payment_completed', 'embassy_review'] }, updatedAt: { $lt: new Date(now.getTime() - STUCK_AFTER_DAYS * 86400000) } })
       .sort({ updatedAt: 1 }).limit(5).populate('user', 'name').populate('visaType', 'name').select('referenceId status updatedAt user visaType').lean(),
     Application.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
@@ -287,7 +297,7 @@ export const getDashboardStats = async (req: AdminRequest, res: Response): Promi
   const [total, pending, processing, approved, rejected] = await Promise.all([
     Application.countDocuments(),
     Application.countDocuments({ status: { $in: ['submitted', 'documents_under_review'] } }),
-    Application.countDocuments({ status: { $in: ['payment_completed', 'visa_processing', 'embassy_review'] } }),
+    Application.countDocuments({ status: { $in: ['payment_completed', 'documents_approved', 'form_approval', 'visa_processing', 'embassy_review'] } }),
     Application.countDocuments({ status: 'visa_approved' }),
     Application.countDocuments({ status: 'visa_rejected' }),
   ]);
@@ -346,10 +356,15 @@ export const reviewDocument = async (req: AdminRequest, res: Response): Promise<
   const application = await Application.findById(req.params.id);
   if (application) {
     // A rejection is a request for a new file, so the applicant needs the upload window
-    // open again, an application already waved through to 'documents_approved' goes back
-    // under review until the replacement arrives.
-    if (status === 'rejected' && application.status === 'documents_approved') {
+    // open again, an application already waved through goes back under review until the
+    // replacement arrives. A form filled from that document has to be read again.
+    if (status === 'rejected' && ['documents_approved', 'form_approval'].includes(application.status)) {
       application.status = 'documents_under_review';
+      if (application.filledForm) application.filledForm.approvedAt = null;
+      await application.save();
+    } else if (status === 'approved' && REVIEW_STAGES.includes(application.status)
+      && !(await Document.exists({ application: application._id, status: { $ne: 'approved' } }))) {
+      application.status = 'documents_approved';
       await application.save();
     }
 
@@ -393,8 +408,8 @@ export const approveAllDocuments = async (req: AdminRequest, res: Response): Pro
   // close the applicant's upload window behind it.
   const stillRejected = await Document.countDocuments({ application: application._id, status: 'rejected' });
   // Review only moves the status while the application sits in the review part of the
-  // pipeline: an unpaid one keeps waiting for payment, a later one never moves back.
-  const inReview = ['payment_completed', ...DOC_STAGES].includes(application.status);
+  // pipeline: a later one never moves back.
+  const inReview = REVIEW_STAGES.includes(application.status);
   if (stillRejected > 0) {
     if (inReview) application.status = 'documents_under_review';
     await application.save();
@@ -448,9 +463,9 @@ export const approveAllDocuments = async (req: AdminRequest, res: Response): Pro
 };
 
 /**
- * One status change with its side effects: the payment guard, the activity log, broken
- * family links, and (unless `notify` is false) an in-app note and email to the customer.
- * Returns an error message instead of throwing so bulk changes can report per item.
+ * One status change with its side effects: the warnings (unless `confirmed`), the activity
+ * log, broken family links, and (unless `notify` is false) an in-app note and email to the
+ * customer. Returns a problem instead of throwing so bulk changes can report per item.
  */
 async function changeStatus(
   req: AdminRequest,
@@ -458,9 +473,14 @@ async function changeStatus(
   status: string,
   extras: Record<string, unknown> = {},
   notify = true,
-): Promise<string | null> {
-  if (!APPLICATION_STATUSES.includes(status as ApplicationStatus)) return 'Unknown status';
-  if (await startsWorkUnpaid(application, status)) return 'Verify the payment before moving this application into processing';
+  confirmed = false,
+): Promise<Problem | null> {
+  if (!APPLICATION_STATUSES.includes(status as ApplicationStatus)) return { error: 'Unknown status' };
+  if (status === 'payment_completed' && await isUnpaid(application)) return { error: 'Verify the payment first' };
+  if (status === 'form_approval' && !application.filledForm) return { error: 'Send the filled form from the application page' };
+  const warnings = confirmed ? [] : await moveWarnings(application, status);
+  if (warnings.length) return { error: warnings.join(' '), warnings };
+  if (SENT_STAGES.includes(status) && await isUnpaid(application)) application.startedUnpaid = true;
 
   const { rejectionReason, adminNotes, processingReferenceNumber, embassyName, submissionDate, expectedDate } = extras as Record<string, string | undefined>;
   const previousStatus = application.status;
@@ -511,7 +531,7 @@ async function changeStatus(
   return null;
 }
 
-/** Moves many applications to one status; each one still passes the payment guard. */
+/** Moves many applications to one status; the ones with a warning are left for a person to open. */
 export const bulkUpdateStatus = async (req: AdminRequest, res: Response): Promise<void> => {
   const ids: string[] = (Array.isArray(req.body?.ids) ? req.body.ids : []).filter(isId).slice(0, 200);
   const status = String(req.body?.status || '');
@@ -520,8 +540,8 @@ export const bulkUpdateStatus = async (req: AdminRequest, res: Response): Promis
   const apps = await Application.find({ _id: { $in: ids } }).populate('user', 'name email');
   const skipped: { referenceId: string; reason: string }[] = [];
   for (const app of apps) {
-    const error = await changeStatus(req, app, status, note ? { adminNotes: note } : {}, req.body?.notify !== false);
-    if (error) skipped.push({ referenceId: app.referenceId, reason: error });
+    const problem = askingAgain(app, status) || await changeStatus(req, app, status, note ? { adminNotes: note } : {}, req.body?.notify !== false);
+    if (problem) skipped.push({ referenceId: app.referenceId, reason: problem.error });
   }
   const updated = apps.length - skipped.length;
   sendSuccess(res, { updated, skipped }, skipped.length ? `${updated} updated, ${skipped.length} skipped` : `${updated} updated`);
@@ -534,9 +554,42 @@ export const updateStatus = async (req: AdminRequest, res: Response): Promise<vo
   const application = await Application.findById(req.params.id).populate('user', 'name email');
   if (!application) { sendError(res, 'Application not found', 404); return; }
 
-  const error = await changeStatus(req, application, status, req.body);
-  if (error) { sendError(res, error); return; }
+  // Back to a form the customer already approved: nothing new to tell them.
+  const problem = askingAgain(application, status)
+    || await changeStatus(req, application, status, req.body, status !== 'form_approval', req.body.confirm === true);
+  if (problem) { sendError(res, problem.error, problem.warnings ? 409 : 400, problem.warnings && { warnings: problem.warnings }); return; }
   sendSuccess(res, application, 'Status updated');
+};
+
+/** Only a new upload asks the customer to read the form; by hand it moves back to an approved one. */
+function askingAgain(application: IApplication, status: string): Problem | null {
+  return status === 'form_approval' && !application.filledForm?.approvedAt
+    ? { error: 'Send the filled form from the application page' } : null;
+}
+
+/** Sends the filled form to the customer to read. A corrected form replaces the one before it. */
+export const sendFilledForm = async (req: AdminRequest, res: Response): Promise<void> => {
+  if (!req.file) { sendError(res, 'Add the filled form'); return; }
+  const application = await Application.findById(req.params.id).populate('user', 'name email');
+  if (!application) { sendError(res, 'Application not found', 404); return; }
+  if (![...REVIEW_STAGES, 'form_approval'].includes(application.status)) {
+    sendError(res, 'This application has already moved past the form'); return;
+  }
+  if (await Document.exists({ application: application._id, status: { $ne: 'approved' } })) {
+    sendError(res, 'Approve every document first'); return;
+  }
+
+  const { url, publicId } = await uploadToCloudinary(req.file.buffer, 'filled-forms', 'auto', { private: true });
+  const before = application.filledForm;
+  const old = before ? { url: before.url, publicId: before.publicId } : null;
+  application.filledForm = {
+    formId: randomUUID(), url, publicId, name: req.file.originalname.slice(0, 120),
+    sentAt: new Date(), sentByName: req.admin?.name || '', approvedAt: null, correction: '',
+  };
+  const problem = await changeStatus(req, application, 'form_approval');
+  if (problem) { sendError(res, problem.error); return; }
+  if (old?.publicId) deleteFromCloudinary(old.publicId, old.url).catch(() => {});
+  sendSuccess(res, application, 'Form sent to the customer');
 };
 
 // Ask the applicant to ship original documents (or withdraw the request). Nothing about
@@ -626,9 +679,8 @@ export const uploadVisaFile = async (req: AdminRequest, res: Response): Promise<
 
   const application = await Application.findById(req.params.id).populate('user', 'name email');
   if (!application) { sendError(res, 'Application not found', 404); return; }
-  if (await startsWorkUnpaid(application, 'visa_delivered')) {
-    sendError(res, 'Verify the payment before delivering the visa'); return;
-  }
+  const warnings = req.body?.confirm === 'true' ? [] : await moveWarnings(application, 'visa_delivered');
+  if (warnings.length) { sendError(res, warnings.join(' '), 409, { warnings }); return; }
 
   // 'auto' keeps the real file type, so the visa opens inline instead of as a nameless binary.
   const { url, publicId } = await uploadToCloudinary(req.file.buffer, 'visa-files', 'auto', { private: true });
@@ -639,6 +691,7 @@ export const uploadVisaFile = async (req: AdminRequest, res: Response): Promise<
     { upsert: true, new: true }
   );
 
+  if (await isUnpaid(application)) application.startedUnpaid = true;
   application.status = 'visa_delivered';
   await application.save();
 
@@ -670,7 +723,7 @@ export const manualPaymentOverride = async (req: AdminRequest, res: Response): P
 
   const application = await Application.findById(req.params.id).populate('user', 'name email');
   if (!application) { sendError(res, 'Application not found', 404); return; }
-  if (!['payment_pending', 'submitted'].includes(application.status)) {
+  if (!(await isUnpaid(application))) {
     sendError(res, 'Application is not awaiting payment'); return;
   }
   if (await Payment.exists({ application: application._id, status: 'awaiting_verification' })) {
@@ -691,7 +744,7 @@ export const manualPaymentOverride = async (req: AdminRequest, res: Response): P
     paidAt: new Date(),
   });
 
-  application.status = 'payment_completed';
+  if (AWAITING_PAYMENT_STAGES.includes(application.status)) application.status = 'payment_completed';
   await application.save();
 
   const user = application.user as unknown as { name: string; email: string };

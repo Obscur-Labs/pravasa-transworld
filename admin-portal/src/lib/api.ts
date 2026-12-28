@@ -173,6 +173,10 @@ export const downloadApplicationDocumentsZip = (id: string) =>
   api.get(`/admin/applications/${id}/documents/zip`, { responseType: 'blob' });
 export const downloadApplicationReceipt = (id: string) =>
   api.get(`/admin/applications/${id}/receipt`, { responseType: 'blob' });
+export const sendFilledForm = (id: string, formData: FormData) =>
+  api.post(`/admin/applications/${id}/filled-form`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
 export const uploadVisaFile = (id: string, formData: FormData) =>
   api.post(`/admin/applications/${id}/visa-file`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

@@ -459,7 +459,7 @@ export function DispatchPanel({ application, visaFile, onChanged }: { applicatio
       <CardContent className="p-5 space-y-3 text-sm">
         <p className="text-xs text-muted-foreground flex items-center gap-1.5">
           <PackageCheck className="w-3.5 h-3.5" />
-          {visaFile ? 'Visa copy uploaded; the customer can download it.' : 'Upload the visa copy from the status panel when it arrives.'}
+          {visaFile ? 'Visa copy uploaded; the customer can download it.' : 'Upload the visa copy in the Next job box when it arrives.'}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <NativeSelect className="h-9 text-sm" value={method} onChange={(e) => setMethod(e.target.value)}>

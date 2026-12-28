@@ -6,6 +6,7 @@ export type ApplicationStatus =
   | 'documents_approved'
   | 'payment_pending'
   | 'payment_completed'
+  | 'form_approval'
   | 'visa_processing'
   | 'embassy_review'
   | 'visa_approved'
@@ -18,6 +19,7 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   documents_approved: 'Documents Approved',
   payment_pending: 'Payment Pending',
   payment_completed: 'Payment Completed',
+  form_approval: 'Customer Approval',
   visa_processing: 'Visa Processing',
   embassy_review: 'Embassy Review',
   visa_approved: 'Visa Approved',
@@ -28,7 +30,7 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 // Pipeline order: pay at submission, documents reviewed after the payment is verified.
 export const ALL_STATUSES: ApplicationStatus[] = [
   'submitted', 'payment_pending', 'payment_completed', 'documents_under_review',
-  'documents_approved', 'visa_processing', 'embassy_review', 'visa_approved',
+  'documents_approved', 'form_approval', 'visa_processing', 'embassy_review', 'visa_approved',
   'visa_rejected', 'visa_delivered',
 ];
 
@@ -38,13 +40,11 @@ export const PIPELINE_STAGES: { label: string; status: ApplicationStatus; status
   { label: 'Submitted', status: 'submitted', statuses: ['submitted', 'payment_pending'] },
   { label: 'Payment Verified', status: 'payment_completed', statuses: ['payment_completed'] },
   { label: 'Docs Review', status: 'documents_under_review', statuses: ['documents_under_review', 'documents_approved'] },
+  { label: 'Customer Approval', status: 'form_approval', statuses: ['form_approval'] },
   { label: 'Sent to Embassy', status: 'visa_processing', statuses: ['visa_processing', 'embassy_review'] },
   { label: 'Decision', status: 'visa_approved', statuses: ['visa_approved', 'visa_rejected'] },
   { label: 'Delivered', status: 'visa_delivered', statuses: ['visa_delivered'] },
 ];
-
-export const stageIndexOf = (status: ApplicationStatus) =>
-  PIPELINE_STAGES.findIndex((s) => s.statuses.includes(status));
 
 // Statuses an admin can set manually: one per stage, plus Rejected.
 export const SELECTABLE_STATUSES: ApplicationStatus[] = [
@@ -588,6 +588,7 @@ export interface Application {
   vfsAppointment?: VfsAppointment | null;
   additionalDocs?: AdditionalDocs | null;
   dispatch?: Dispatch | null;
+  filledForm?: { formId: string; name: string; sentAt: string; sentByName: string; approvedAt: string | null; correction: string } | null;
   assignedTo?: { _id: string; name: string } | null;
   referenceId: string;
   /** Family group shared with linked child-only orders, e.g. FAM-0193. */

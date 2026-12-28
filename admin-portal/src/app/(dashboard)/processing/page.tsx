@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/use-toast';
 import { StageChangeDialog, type StageChange, type StagePayload } from '@/components/shared/stage-change-dialog';
-import { bulkAssignApplications, getApplicationAssignees, getApplications, updateEmbassyReference, updateStatus } from '@/lib/api';
+import { bulkAssignApplications, getApplicationAssignees, getApplications, updateEmbassyReference } from '@/lib/api';
 import { cn, formatDateTimeIST } from '@/lib/utils';
 import { STATUS_LABELS } from '@/types';
 import type { Application, ApplicationStatus } from '@/types';
@@ -21,11 +21,17 @@ import type { Application, ApplicationStatus } from '@/types';
 const BOARD_COLUMNS: { status: ApplicationStatus; tone: string }[] = [
   { status: 'payment_completed', tone: 'text-info bg-info/10 border-info/20' },
   { status: 'documents_under_review', tone: 'text-primary bg-primary/10 border-primary/20' },
+  { status: 'documents_approved', tone: 'text-primary bg-primary/10 border-primary/20' },
+  { status: 'form_approval', tone: 'text-warning bg-warning/10 border-warning/20' },
   { status: 'visa_processing', tone: 'text-info bg-info/10 border-info/20' },
   { status: 'embassy_review', tone: 'text-warning bg-warning/10 border-warning/20' },
   { status: 'visa_approved', tone: 'text-success bg-success/10 border-success/20' },
   { status: 'visa_rejected', tone: 'text-destructive bg-destructive/10 border-destructive/20' },
 ];
+
+// Only a sent form asks the customer; by hand a card goes back to a form they approved.
+const canMove = (app: Application, to: ApplicationStatus) =>
+  app.status !== to && (to !== 'form_approval' || !!app.filledForm?.approvedAt);
 
 const DAY = 86400000;
 // How long a card has sat in its stage: grey under 3 days, amber 3 to 5, red 6 and up.
@@ -104,21 +110,14 @@ export default function ProcessingBoardPage() {
   };
 
   const handleDrop = (status: ApplicationStatus) => {
-    if (dragged && dragged.status !== status) setPending({ app: dragged, to: status });
+    if (dragged && canMove(dragged, status)) setPending({ app: dragged, to: status });
     endDrag();
   };
 
-  const handleConfirm = async (payload: StagePayload) => {
+  const handleMoved = (payload: StagePayload) => {
     if (!pending) return;
-    const { app } = pending;
-    try {
-      await updateStatus(app._id, payload);
-      patchApp(app._id, { ...payload, updatedAt: new Date().toISOString() });
-      toast({ title: `Moved to ${STATUS_LABELS[payload.status]}`, description: app.referenceId, variant: 'success' });
-      setPending(null);
-    } catch (err: any) {
-      toast({ title: 'Could not move the application', description: err.response?.data?.message, variant: 'destructive' });
-    }
+    patchApp(pending.app._id, { ...payload, updatedAt: new Date().toISOString() });
+    setPending(null);
   };
 
   const renderCard = (app: Application) => (
@@ -144,7 +143,7 @@ export default function ProcessingBoardPage() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuLabel className="text-xs text-muted-foreground font-medium">Move to</DropdownMenuLabel>
-            {BOARD_COLUMNS.filter((c) => c.status !== app.status).map((c) => (
+            {BOARD_COLUMNS.filter((c) => canMove(app, c.status)).map((c) => (
               <DropdownMenuItem key={c.status} onSelect={() => setPending({ app, to: c.status })} className="cursor-pointer">
                 {STATUS_LABELS[c.status]}
               </DropdownMenuItem>
@@ -163,6 +162,11 @@ export default function ProcessingBoardPage() {
       <p className="text-xs text-muted-foreground mb-2">{app.user?.name}{(app.travellers?.length ?? 0) > 1 ? ` · family of ${app.travellers!.length}` : ''}</p>
       <div className="flex items-center gap-2">
         <span className="font-mono text-xs text-muted-foreground">{app.referenceId}</span>
+        {app.status === 'form_approval' && (
+          <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded', app.filledForm?.approvedAt ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')}>
+            {app.filledForm?.approvedAt ? 'Said yes' : 'Reading'}
+          </span>
+        )}
         <span className={`ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded ${age(app.updatedAt).tone}`} title={`In this stage since ${formatDateTimeIST(app.updatedAt)}`}>
           {age(app.updatedAt).label}
         </span>
@@ -212,10 +216,10 @@ export default function ProcessingBoardPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 items-start">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
         {BOARD_COLUMNS.map((col) => {
           const colApps = shown.filter((a) => a.status === col.status);
-          const canDrop = !!dragged && dragged.status !== col.status;
+          const canDrop = !!dragged && canMove(dragged, col.status);
           return (
             <section
               key={col.status}
@@ -270,12 +274,12 @@ export default function ProcessingBoardPage() {
                 <NativeSelect id="drawer-stage" value={open.status}
                   onChange={(e) => { const to = e.target.value as ApplicationStatus; if (to !== open.status) setPending({ app: open, to }); }}>
                   {!BOARD_COLUMNS.some((c) => c.status === open.status) && <option value={open.status}>{STATUS_LABELS[open.status]}</option>}
-                  {BOARD_COLUMNS.map((c) => <option key={c.status} value={c.status}>{STATUS_LABELS[c.status]}</option>)}
+                  {BOARD_COLUMNS.filter((c) => c.status === open.status || canMove(open, c.status)).map((c) => <option key={c.status} value={c.status}>{STATUS_LABELS[c.status]}</option>)}
                 </NativeSelect>
                 {(() => {
                   const i = BOARD_COLUMNS.findIndex((c) => c.status === open.status);
                   const next = i >= 0 && i < BOARD_COLUMNS.length - 2 ? BOARD_COLUMNS[i + 1] : null;
-                  return next ? (
+                  return next && canMove(open, next.status) ? (
                     <Button size="sm" variant="outline" className="mt-1" onClick={() => setPending({ app: open, to: next.status })}>
                       Move to {STATUS_LABELS[next.status]}
                     </Button>
@@ -312,7 +316,7 @@ export default function ProcessingBoardPage() {
           key={`${pending.app._id}:${pending.to}`}
           change={pending}
           onCancel={() => setPending(null)}
-          onConfirm={handleConfirm}
+          onDone={handleMoved}
         />
       )}
     </div>

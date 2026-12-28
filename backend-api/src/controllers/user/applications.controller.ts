@@ -8,7 +8,7 @@ import Country from '../../models/Country';
 import VisaConfigOption from '../../models/VisaConfigOption';
 import Payment from '../../models/Payment';
 import Notification from '../../models/Notification';
-import { loadPaymentConfig } from '../../services/payment.service';
+import { isUnpaid, loadPaymentConfig, notifyAdmins } from '../../services/payment.service';
 import { deliveryUrl, uploadToCloudinary } from '../../services/cloudinary.service';
 import { buildCarryChecklist } from '../admin/processing.controller';
 import { isWordFile } from '../../middleware/upload.middleware';
@@ -26,7 +26,7 @@ export const getDashboard = async (req: AuthRequest, res: Response): Promise<voi
   const userId = req.user!._id;
   const [active, pending, approved, rejected, total] = await Promise.all([
     Application.countDocuments({ user: userId, status: { $in: ['visa_processing', 'embassy_review', 'payment_completed'] } }),
-    Application.countDocuments({ user: userId, status: { $in: ['submitted', 'documents_under_review', 'payment_pending'] } }),
+    Application.countDocuments({ user: userId, status: { $in: ['submitted', 'documents_under_review', 'payment_pending', 'documents_approved', 'form_approval'] } }),
     Application.countDocuments({ user: userId, status: { $in: ['visa_approved', 'visa_delivered'] } }),
     Application.countDocuments({ user: userId, status: 'visa_rejected' }),
     Application.countDocuments({ user: userId }),
@@ -34,7 +34,7 @@ export const getDashboard = async (req: AuthRequest, res: Response): Promise<voi
 
   const recent = await Application.find({ user: userId })
     .select('-formResponses')
-    .populate('visaType', 'name price processingTime')
+    .populate('visaType', 'name price processingTime visaSubType')
     .populate('country', 'name flag')
     .sort({ createdAt: -1 })
     .limit(5);
@@ -178,7 +178,7 @@ export const getApplication = async (req: AuthRequest, res: Response): Promise<v
     .populate('country');
   if (!application) { sendError(res, 'Application not found', 404); return; }
 
-  const [documents, visaFile, payment, paymentConfig] = await Promise.all([
+  const [documents, visaFile, payment, paymentConfig, unpaid] = await Promise.all([
     Document.find({ application: application._id }),
     VisaFile.findOne({ application: application._id }),
     // Latest attempt only: enough to show "being verified" or why the last one was rejected.
@@ -186,6 +186,7 @@ export const getApplication = async (req: AuthRequest, res: Response): Promise<v
       .sort({ createdAt: -1 })
       .select('amount method status utr rejectedUtr proofUrl proofPublicId submittedAt failureReason failedAt paidAt createdAt'),
     loadPaymentConfig(),
+    isUnpaid(application),
   ]);
   // The populated visa type carries every price override; keep only this customer's own.
   const app = application.toJSON() as Record<string, any>;
@@ -193,14 +194,47 @@ export const getApplication = async (req: AuthRequest, res: Response): Promise<v
   const vfsLetterUrl = application.vfsAppointment?.letterUrl
     ? deliveryUrl(application.vfsAppointment.letterUrl, application.vfsAppointment.letterPublicId)
     : '';
+  const form = application.filledForm;
+  const filledFormUrl = form ? deliveryUrl(form.url, form.publicId) : '';
   sendSuccess(res, {
-    application: app, documents, visaFile, payment, vfsLetterUrl,
+    application: app, documents, visaFile, payment, unpaid, vfsLetterUrl, filledFormUrl,
     verificationHours: paymentConfig.verificationHours,
   });
 };
 
+/** The customer read the filled form: yes lets the team send it, anything else goes back to the team. */
+export const answerFilledForm = async (req: AuthRequest, res: Response): Promise<void> => {
+  const ok = req.body?.ok === true;
+  const correction = String(req.body?.correction ?? '').trim().slice(0, 500);
+  if (!ok && !correction) { sendError(res, 'Tell us what to correct'); return; }
+
+  // One conditional write, so an answer never lands on a form the team replaced meanwhile.
+  const application = await Application.findOneAndUpdate(
+    {
+      _id: req.params.id, user: req.user!._id, status: 'form_approval',
+      'filledForm.formId': String(req.body?.formId || ''), 'filledForm.approvedAt': null,
+    },
+    ok
+      ? { $set: { 'filledForm.approvedAt': new Date() } }
+      : {
+        $set: { status: 'documents_approved', 'filledForm.correction': correction },
+        $push: { statusHistory: { status: 'documents_approved', at: new Date() } },
+      },
+    { new: true },
+  ).select('referenceId status');
+  if (!application) { sendError(res, 'This form was changed or already answered. Please refresh the page.', 409); return; }
+
+  await notifyAdmins({
+    title: ok ? 'Form approved by the customer' : 'Form needs a correction',
+    message: ok ? `${application.referenceId}: the form is correct. It can go to the embassy.` : `${application.referenceId}: ${correction}`,
+    type: 'status_update',
+    application: application._id,
+  });
+  sendSuccess(res, { status: application.status }, ok ? 'Thank you. We send your form now.' : 'Our team corrects it and sends you a new form.');
+};
+
 // Stages during which an applicant may still add or swap documents.
-const UPLOAD_STAGES = ['submitted', 'payment_completed', 'documents_under_review', 'documents_approved'];
+const UPLOAD_STAGES = ['submitted', 'payment_pending', 'payment_completed', 'documents_under_review', 'documents_approved'];
 
 // Rejecting a document is an explicit request for a replacement, so that one document
 // stays replaceable even once the application has moved past the upload stages. The same

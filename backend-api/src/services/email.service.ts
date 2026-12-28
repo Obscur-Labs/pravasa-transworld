@@ -104,7 +104,7 @@ export async function sendDocumentStatusEmail(
   const isApproved = status === 'approved';
   await sendMail(
     email,
-    isApproved ? 'Documents Approved - Proceed to Payment' : 'Document Revision Required',
+    isApproved ? 'Documents Approved' : 'Document Revision Required',
     `
       <div style="${baseStyle}">
         ${header(isApproved ? 'Documents Approved' : 'Document Revision Required')}
@@ -115,10 +115,10 @@ export async function sendDocumentStatusEmail(
               Great news! Your documents for application <strong>${referenceId}</strong> have been approved.
             </p>
             <p style="color: #475569; font-size: 15px; margin: 0 0 32px;">
-              Please log in to complete your payment and continue the visa processing.
+              Next, we fill your visa form and send it to you to read.
             </p>
             <a href="${frontendUrl}/applications" style="display: inline-block; background: #165874; color: #ffffff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">
-              Make Payment
+              View Application
             </a>
           ` : `
             <p style="color: #475569; font-size: 15px; margin: 0 0 16px;">

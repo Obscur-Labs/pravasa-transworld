@@ -159,7 +159,7 @@ export function NeedsAttention({ items }: { items: OperationsStats['attention'] 
   );
 }
 
-const STAGE_TONES = ['bg-info/10 text-info', 'bg-primary/10 text-primary', 'bg-warning/10 text-warning', 'bg-accent text-accent-foreground', 'bg-success/10 text-success', 'bg-muted text-foreground'];
+const STAGE_TONES = ['bg-info/10 text-info', 'bg-primary/10 text-primary', 'bg-warning/10 text-warning', 'bg-info/10 text-info', 'bg-accent text-accent-foreground', 'bg-success/10 text-success', 'bg-muted text-foreground'];
 
 /** One row per pipeline stage with its count, each linking to the filtered list. */
 export function StatusOverview({ counts }: { counts: Partial<Record<ApplicationStatus, number>> }) {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ArrowLeft, Upload, Download, CreditCard, Loader2, CheckCircle2, XCircle,
+  ArrowLeft, Upload, Download, Loader2, CheckCircle2, XCircle,
   Clock, FileText, PlusCircle, Archive, ChevronDown, X, PencilLine, AlertTriangle, Package,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,16 +14,15 @@ import { toast } from '@/components/ui/use-toast';
 import {
   getApplication, uploadDocument, getVaultDocuments, addDocumentFromVault, getUserPayments, downloadReceipt, submitCourierDetails,
 } from '@/lib/api';
-import { formatDate, formatCurrency, todayIST } from '@/lib/utils';
+import { formatDate, todayIST } from '@/lib/utils';
 import { buildReviewRows, travelerOf, travelerTabs } from '@/lib/applicationReview';
-import StatusTimeline from '@/components/dashboard/StatusTimeline';
+import { customerView } from '@/lib/caseSteps';
+import FormAnswer from '@/components/applications/FormAnswer';
+import PaymentCard from '@/components/applications/PaymentCard';
+import StepRoad from '@/components/applications/StepRoad';
 import PaymentDialog from '@/components/payment/PaymentDialog';
 import { AdditionalDocsCard, DispatchCard, ParentLinkNotice, VfsCard } from '@/components/applications/ProcessingCards';
 import type { Application, ApplicationPayment, Document as AppDocument, VisaFile, DocumentRequirement, VaultDocument } from '@/types';
-import { STATUS_LABELS } from '@/types';
-
-// Stages where the application can still be paid for (mirrors the backend).
-const PRE_PAYMENT_STAGES = ['submitted', 'documents_under_review', 'documents_approved', 'payment_pending'];
 
 const VAULT_TYPE_LABELS: Record<string, string> = {
   passport: 'Passport',
@@ -86,6 +85,8 @@ export default function ApplicationDetailPage() {
   const [documents, setDocuments] = useState<AppDocument[]>([]);
   const [visaFile, setVisaFile] = useState<VisaFile | null>(null);
   const [vfsLetterUrl, setVfsLetterUrl] = useState('');
+  const [filledFormUrl, setFilledFormUrl] = useState('');
+  const [unpaid, setUnpaid] = useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
   const [payment, setPayment] = useState<ApplicationPayment | null>(null);
@@ -119,6 +120,8 @@ export default function ApplicationDetailPage() {
       setDocuments(r.data.data.documents);
       setVisaFile(r.data.data.visaFile);
       setVfsLetterUrl(r.data.data.vfsLetterUrl || '');
+      setFilledFormUrl(r.data.data.filledFormUrl || '');
+      setUnpaid(!!r.data.data.unpaid);
       setPayment(r.data.data.payment || null);
       setVerificationHours(r.data.data.verificationHours || 24);
       setCourierTracking(app.courier?.trackingNumber || '');
@@ -279,11 +282,15 @@ export default function ApplicationDetailPage() {
   }
   if (!application) return <div className="p-6 text-center text-slate-400">Application not found.</div>;
 
-  const canUploadDocs = ['payment_completed', 'documents_under_review'].includes(application.status);
-  const needsPayment = PRE_PAYMENT_STAGES.includes(application.status)
-    && !receiptPaymentId
-    && payment?.status !== 'completed'
-    && payment?.status !== 'awaiting_verification';
+  const canUploadDocs = ['submitted', 'payment_pending', 'payment_completed', 'documents_under_review', 'documents_approved'].includes(application.status);
+  const view = customerView(application, documents);
+  const form = application.filledForm;
+  const facts: [string, string][] = [
+    ['Applied on', formatDate(application.createdAt)],
+    ['Travellers', String((application.adults || 0) + (application.children || 0) || 1)],
+    ...(/^\d{4}-\d{2}-\d{2}/.test(application.travelDate || '') ? [['Going', formatDate(application.travelDate)] as [string, string]] : []),
+    ...(application.visaType?.processingTime ? [['Usually takes', application.visaType.processingTime] as [string, string]] : []),
+  ];
   const requirements: DocumentRequirement[] = application.visaType?.documentRequirements || [];
 
   // A rejection is a request for a replacement, so a rejected document stays replaceable
@@ -302,55 +309,30 @@ export default function ApplicationDetailPage() {
 
   return (
     <div className="page-container">
-      <div className="flex items-center gap-3 mb-6">
-        <Link href="/applications" className="text-slate-400 hover:text-slate-700">
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Application Details</h1>
-          <p className="text-xs text-slate-400">Application No. <span className="font-mono text-slate-500">{application.referenceId}</span></p>
-        </div>
-      </div>
+      <Link href="/applications" className="mb-4 inline-flex min-h-[44px] items-center gap-2 font-semibold">
+        <ArrowLeft className="h-4 w-4" aria-hidden />My applications
+      </Link>
+
+      <section className="rounded-[26px] bg-brand-950 bg-cover bg-center px-6 pb-24 pt-8 text-white sm:px-10 sm:pt-10"
+        style={{ backgroundImage: "linear-gradient(90deg, rgb(11 11 13 / .92), rgb(11 11 13 / .45)), url('/photos/site-1.jpg')" }}>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-white/85">
+          <img src={`https://flagcdn.com/w40/${application.country?.flag}.png`} alt="" className="h-5 w-7 rounded object-cover" />
+          <span>{application.country?.name}, {application.visaType?.name}</span>
+          <span className="rounded-full bg-white/15 px-3 py-1 font-mono text-sm text-white">{application.referenceId}</span>
+        </p>
+        <h1 className="display mt-5 text-[clamp(34px,5vw,60px)]">{view.title}</h1>
+        <p className="mt-3 max-w-xl whitespace-pre-line text-lg text-white/85">{view.say}</p>
+        {application.status === 'form_approval' && !form?.approvedAt && form && (
+          <FormAnswer key={form.formId} applicationId={id} formId={form.formId} href={filledFormUrl} onDone={fetchData} />
+        )}
+        {visaFile && application.status === 'visa_delivered' && (
+          <a href={visaFile.url} target="_blank" rel="noopener noreferrer" className="btn-key btn-key-green mt-6"><Download className="h-4 w-4" aria-hidden />Open my visa</a>
+        )}
+      </section>
+      <StepRoad app={application} className="relative mx-3 -mt-14 mb-8 sm:mx-8" />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-5">
-
-          {/* Application Info */}
-          <Card>
-            <CardContent className="p-5">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <img src={`https://flagcdn.com/w40/${application.country?.flag}.png`} alt={application.country?.name} className="w-10 h-7 object-cover rounded" />
-                  <div>
-                    <h2 className="font-bold text-slate-900">{application.visaType?.name}</h2>
-                    <p className="text-sm text-slate-500">{application.country?.name}</p>
-                  </div>
-                </div>
-                <Badge variant={
-                  application.status === 'visa_approved' || application.status === 'visa_delivered' ? 'success'
-                    : application.status === 'visa_rejected' ? 'destructive' : 'info'
-                }>
-                  {STATUS_LABELS[application.status]}
-                </Badge>
-              </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-slate-400 text-xs">Submitted</p>
-                  <p className="font-medium">{formatDate(application.createdAt)}</p>
-                </div>
-                <div>
-                  <p className="text-slate-400 text-xs">Visa Fee</p>
-                  <p className="font-bold text-brand-700">{formatCurrency(application.paymentAmount)}</p>
-                </div>
-              </div>
-              {application.rejectionReason && (
-                <div className="mt-4 p-3 bg-red-50 rounded-lg border border-red-100">
-                  <p className="text-xs font-semibold text-red-700 mb-1">Rejection Reason</p>
-                  <p className="text-sm text-red-600">{application.rejectionReason}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
 
           {/* Action needed, one or more documents came back rejected */}
           {rejectedDocs.length > 0 && (
@@ -515,120 +497,6 @@ export default function ApplicationDetailPage() {
                       </div>
                     ) : null}
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Awaiting payment */}
-          {needsPayment && (
-            <Card className="border-brand-200 bg-brand-50">
-              <CardContent className="p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="font-bold text-brand-900 mb-1">Payment Required</h3>
-                    <p className="text-brand-700 text-sm">Pay by UPI or bank transfer to start processing your application. Processing begins once our team verifies the payment.</p>
-                    <p className="text-2xl font-bold text-brand-900 mt-2">{formatCurrency(application.paymentAmount)}</p>
-                  </div>
-                  <Button onClick={() => setPayOpen(true)} className="sm:ml-4 shrink-0">
-                    <CreditCard className="w-4 h-4" />{payment?.status === 'failed' ? 'Pay Again' : 'Pay Now'}
-                  </Button>
-                </div>
-
-                {payment?.status === 'failed' && payment.failureReason && (
-                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-white p-3">
-                    <XCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-semibold text-red-700">Your last payment could not be verified</p>
-                      <p className="text-sm text-red-600 mt-0.5">{payment.failureReason}</p>
-                      {payment.rejectedUtr && (
-                        <p className="text-xs text-slate-500 mt-1.5">Reference submitted: <span className="font-mono">{payment.rejectedUtr}</span></p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Submitted, waiting for an admin to match it against the bank statement */}
-          {payment?.status === 'awaiting_verification' && (
-            <Card className="border-amber-200 bg-amber-50">
-              <CardContent className="p-5">
-                <div className="flex items-start gap-3">
-                  <Clock className="w-6 h-6 text-amber-600 flex-shrink-0" />
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-amber-900 mb-0.5">Payment Submitted, Being Verified</h3>
-                    <p className="text-amber-800 text-sm">
-                      We verify payments within {verificationHours} hours. Visa processing starts once your payment of {formatCurrency(payment.amount)} is verified.
-                    </p>
-                    <p className="text-xs text-amber-700 mt-2">
-                      {payment.method === 'bank_transfer' ? 'Bank transfer' : 'UPI'} &middot; UTR <span className="font-mono font-semibold">{payment.utr}</span>
-                      {payment.submittedAt && <> &middot; submitted {formatDate(payment.submittedAt)}</>}
-                      {payment.proofUrl && <> &middot; screenshot attached</>}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Payment confirmed */}
-          {application.status === 'payment_completed' && (
-            <Card className="border-green-200 bg-green-50">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="w-6 h-6 text-green-600 flex-shrink-0" />
-                    <div>
-                      <h3 className="font-bold text-green-900 mb-0.5">Payment Confirmed!</h3>
-                      <p className="text-green-700 text-sm">Our team will review your documents shortly.</p>
-                    </div>
-                  </div>
-                  {receiptPaymentId && (
-                    <Button variant="outline" className="flex-shrink-0" onClick={handleDownloadReceipt} disabled={downloadingReceipt}>
-                      {downloadingReceipt ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                      Download Receipt
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Payment receipt, stays available after the application moves past payment */}
-          {receiptPaymentId && !['submitted', 'payment_pending', 'payment_completed'].includes(application.status) && (
-            <Card>
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
-                    <div>
-                      <h3 className="font-semibold text-slate-800 text-sm">Payment Receipt</h3>
-                      <p className="text-xs text-slate-400">Download the receipt for your payment of {formatCurrency(application.paymentAmount)}.</p>
-                    </div>
-                  </div>
-                  <Button variant="outline" className="flex-shrink-0" onClick={handleDownloadReceipt} disabled={downloadingReceipt}>
-                    {downloadingReceipt ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                    Download Receipt
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Visa Download */}
-          {visaFile && application.status === 'visa_delivered' && (
-            <Card className="border-green-200 bg-green-50">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="font-bold text-green-900 mb-1">Your Visa is Ready!</h3>
-                    <p className="text-green-700 text-sm">Download your approved visa document.</p>
-                  </div>
-                  <Button className="btn-key-green ml-4" onClick={() => window.open(visaFile.url, '_blank')}>
-                    <Download className="w-4 h-4" />Download Visa
-                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -1118,23 +986,32 @@ export default function ApplicationDetailPage() {
           )}
         </div>
 
-        {/* Right Column - Timeline */}
-        <div>
+        <div className="space-y-5">
+          <PaymentCard
+            amount={application.paymentAmount} unpaid={unpaid} payment={payment} verificationHours={verificationHours}
+            hasReceipt={!!receiptPaymentId} downloading={downloadingReceipt}
+            onPay={() => setPayOpen(true)} onReceipt={handleDownloadReceipt}
+          />
+
           <Card>
-            <div className="p-5 border-b border-slate-100">
-              <h3 className="font-semibold text-slate-900">Application Progress</h3>
-            </div>
             <CardContent className="p-5">
-              <StatusTimeline
-                currentStatus={application.status}
-                paid={!!receiptPaymentId || payment?.status === 'completed' || !PRE_PAYMENT_STAGES.includes(application.status)}
-              />
+              <h2 className="font-bold">My visa</h2>
+              <dl className="mt-3 space-y-2.5 text-sm">
+                {facts.map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4"><dt className="text-slate-500">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>
+                ))}
+              </dl>
+              {form?.approvedAt && !['submitted', 'payment_pending', 'payment_completed', 'documents_under_review'].includes(application.status) && (
+                <a href={filledFormUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold underline underline-offset-4">
+                  <FileText className="h-4 w-4" aria-hidden />The form you approved
+                </a>
+              )}
             </CardContent>
           </Card>
 
           {/* One ID per traveller, all under this application's number */}
           {(application.travellers?.length ?? 0) > 1 && (
-            <Card className="mt-5">
+            <Card>
               <div className="p-5 border-b border-slate-100">
                 <h3 className="font-semibold text-slate-900">Your application IDs</h3>
                 <p className="text-xs text-slate-400 mt-0.5">Family group {application.familyId || application.referenceId}</p>

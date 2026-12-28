@@ -6,20 +6,22 @@ export type ApplicationStatus =
   | 'documents_approved'
   | 'payment_pending'
   | 'payment_completed'
+  | 'form_approval'
   | 'visa_processing'
   | 'embassy_review'
   | 'visa_approved'
   | 'visa_rejected'
   | 'visa_delivered';
 
-// Pipeline order: the customer pays at submission, documents are reviewed after the
-// payment is verified, then the file goes to the embassy.
+// Pipeline order. The customer may pay at any time; once every document is approved they
+// read the filled form, and their yes sends the file to the embassy.
 export const APPLICATION_STATUSES: ApplicationStatus[] = [
   'submitted',
   'payment_pending',
   'payment_completed',
   'documents_under_review',
   'documents_approved',
+  'form_approval',
   'visa_processing',
   'embassy_review',
   'visa_approved',
@@ -33,6 +35,7 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   documents_approved: 'Documents Approved',
   payment_pending: 'Payment Pending',
   payment_completed: 'Payment Completed',
+  form_approval: 'Customer Approval',
   visa_processing: 'Visa Processing',
   embassy_review: 'Embassy Review',
   visa_approved: 'Visa Approved',
@@ -40,22 +43,22 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   visa_delivered: 'Visa Delivered',
 };
 
-// The six customer-facing stages, matching both portals' PIPELINE_STAGES.
+// The steps the customer sees, matching lib/caseSteps.ts in the user portal.
 const PIPELINE: { label: string; statuses: ApplicationStatus[] }[] = [
-  { label: 'Submitted', statuses: ['submitted', 'payment_pending'] },
-  { label: 'Payment Verified', statuses: ['payment_completed'] },
-  { label: 'Docs Review', statuses: ['documents_under_review', 'documents_approved'] },
-  { label: 'Sent to Embassy', statuses: ['visa_processing', 'embassy_review'] },
-  { label: 'Decision', statuses: ['visa_approved', 'visa_rejected'] },
-  { label: 'Delivered', statuses: ['visa_delivered'] },
+  { label: 'Documents', statuses: ['submitted', 'payment_pending', 'payment_completed', 'documents_under_review'] },
+  { label: 'Your approval', statuses: ['documents_approved', 'form_approval'] },
+  { label: 'With the embassy', statuses: ['visa_processing', 'embassy_review'] },
+  { label: 'Sending to you', statuses: ['visa_approved'] },
+  { label: 'Done', statuses: ['visa_delivered'] },
 ];
 
 const STATUS_MESSAGES: Record<ApplicationStatus, string> = {
-  submitted: 'We have your application. Complete the payment so we can start.',
-  payment_pending: 'We are waiting for your payment before we start.',
+  submitted: 'We have your application. Our team will check your documents next.',
+  payment_pending: 'We are waiting for your payment.',
   payment_completed: 'Your payment is verified. Our team will check your documents next.',
   documents_under_review: 'Our team is checking your documents.',
-  documents_approved: 'Your documents are approved and being prepared for the embassy.',
+  documents_approved: 'Your documents are approved. We are filling your form, and you will read it next.',
+  form_approval: 'Your form is filled. Please read it and tell us if everything is correct. We send it only after you say yes.',
   visa_processing: 'Your application has been sent to the embassy.',
   embassy_review: 'The embassy is reviewing your application.',
   visa_approved: 'Your visa is approved. We will send it to you shortly.',
@@ -63,11 +66,10 @@ const STATUS_MESSAGES: Record<ApplicationStatus, string> = {
   visa_delivered: 'Your visa has been delivered. Have a great trip!',
 };
 
-/** Customer wording for a status: "Stage 3 of 6: Docs Review" plus a one-line explanation. */
+/** Customer wording for a status: the step it belongs to plus a one-line explanation. */
 export function customerStatus(status: ApplicationStatus) {
-  const i = PIPELINE.findIndex((s) => s.statuses.includes(status));
   return {
-    stage: i >= 0 ? `Stage ${i + 1} of ${PIPELINE.length}: ${PIPELINE[i].label}` : '',
+    stage: PIPELINE.find((s) => s.statuses.includes(status))?.label || '',
     label: STATUS_LABELS[status] || status,
     message: STATUS_MESSAGES[status] || '',
   };
@@ -167,6 +169,20 @@ export interface IDispatch {
   notifiedAt: Date | null;
 }
 
+/** The filled visa form the customer reads before it goes to the embassy. */
+export interface IFilledForm {
+  /** Changes with every upload, so an answer always belongs to the form the customer read. */
+  formId: string;
+  url: string;
+  publicId: string;
+  name: string;
+  sentAt: Date;
+  sentByName: string;
+  approvedAt: Date | null;
+  /** What the customer asked us to correct. */
+  correction: string;
+}
+
 export interface IApplication extends Document {
   user: mongoose.Types.ObjectId;
   visaType: mongoose.Types.ObjectId;
@@ -208,6 +224,9 @@ export interface IApplication extends Document {
   vfsAppointment: IVfsAppointment | null;
   additionalDocs: IAdditionalDocs | null;
   dispatch: IDispatch | null;
+  filledForm: IFilledForm | null;
+  /** Staff chose to send the file before it was paid, so the payment stays open. */
+  startedUnpaid: boolean;
   /** Team member handling it. */
   assignedTo: mongoose.Types.ObjectId | null;
   referenceId: string;
@@ -323,6 +342,20 @@ const DispatchSchema = new Schema<IDispatch>(
   { _id: false }
 );
 
+const FilledFormSchema = new Schema<IFilledForm>(
+  {
+    formId: { type: String, required: true },
+    url: { type: String, required: true },
+    publicId: { type: String, default: '' },
+    name: { type: String, default: '' },
+    sentAt: { type: Date, default: Date.now },
+    sentByName: { type: String, default: '' },
+    approvedAt: { type: Date, default: null },
+    correction: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
 const ApplicationSchema = new Schema<IApplication>(
   {
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -366,6 +399,8 @@ const ApplicationSchema = new Schema<IApplication>(
     vfsAppointment: { type: VfsAppointmentSchema, default: null },
     additionalDocs: { type: AdditionalDocsSchema, default: null },
     dispatch: { type: DispatchSchema, default: null },
+    filledForm: { type: FilledFormSchema, default: null },
+    startedUnpaid: { type: Boolean, default: false },
     assignedTo: { type: Schema.Types.ObjectId, ref: 'Admin', default: null, index: true },
     referenceId: { type: String, unique: true },
     familyId: { type: String, index: true },

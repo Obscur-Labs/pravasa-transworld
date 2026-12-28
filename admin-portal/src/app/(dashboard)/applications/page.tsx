@@ -369,7 +369,7 @@ export default function ApplicationsPage() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Change status of {selected.size} application{selected.size === 1 ? '' : 's'}</DialogTitle>
-            <DialogDescription>Each one is logged. Unpaid applications are skipped for stages that need a verified payment.</DialogDescription>
+            <DialogDescription>Each one is logged. Applications that are not paid, or whose form the customer has not approved, are skipped before the embassy. Open them one by one to go on.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5" role="radiogroup" aria-label="New status">
             {SELECTABLE_STATUSES.map((s) => (
